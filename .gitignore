@@ -13,3 +13,5 @@
 *.aab
 *.ap_
 *.dex
+.kotlin/
+tools/s24-verify/reports/

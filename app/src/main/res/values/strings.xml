@@ -4,5 +4,11 @@
     <string name="widget_glass_clock_desc">Futuristic frosted &amp; prism glass clock widget by S Web Hub</string>
     <string name="widget_battery_name">VYORA Liquid Glass Battery</string>
     <string name="widget_battery_desc">iOS-style translucent glass battery ring widget by S Web Hub</string>
+    <string name="widget_analog_clock_name">VYORA Analog Glass Clock</string>
+    <string name="widget_analog_clock_desc">Precision analog clock with Liquid Glass dial</string>
+    <string name="widget_calendar_name">VYORA Glass Calendar</string>
+    <string name="widget_calendar_desc">Monthly calendar grid with Liquid Glass surface</string>
+    <string name="widget_weather_name">VYORA Glass Weather</string>
+    <string name="widget_weather_desc">Live Open-Meteo weather card with Liquid Glass styling</string>
     <string name="live_wallpaper_desc">VYORA Liquid Glass Live — Interactive prism glass, live clock &amp; gyro motion by S Web Hub</string>
 </resources>

@@ -121,8 +121,15 @@ private fun PrismStudioShell(
                     DiscoverScreen(permissionsSlot = { PermissionsBannerCard() })
                 }
                 composable(TopLevelDestination.WALLPAPERS.route) { WallpapersScreen() }
-                composable(TopLevelDestination.WIDGETS.route) { WidgetsScreen() }
-                composable(TopLevelDestination.CREATE.route) { CreatorScreen() }
+                composable(TopLevelDestination.WIDGETS.route) {
+                    WidgetsScreen(
+                        weatherRepository = container.weatherRepository,
+                        widgetRepository = container.widgetInstanceRepository,
+                    )
+                }
+                composable(TopLevelDestination.CREATE.route) {
+                    CreatorScreen(studioProjectRepository = container.studioProjectRepository)
+                }
                 composable(TopLevelDestination.STUDIO.route) {
                     StudioScreen(
                         capabilities = container.deviceCapabilities,

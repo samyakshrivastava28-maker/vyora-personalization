@@ -15,6 +15,7 @@ import android.graphics.RadialGradient
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
+import com.prismstudio.personalization.core.common.ImageSampling
 import com.prismstudio.personalization.core.model.LiquidGlassLook
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -421,9 +422,12 @@ object LiquidGlassWallpaperEngine {
         flags: Int,
     ): Result<Unit> = withContext(Dispatchers.IO) {
         runCatching {
-            val decoded = context.contentResolver.openInputStream(imageUri)?.use { stream ->
-                BitmapFactory.decodeStream(stream)
-            } ?: error("Could not read selected image.")
+            val decoded = ImageSampling.decodeSampledBitmap(
+                resolver = context.contentResolver,
+                uri = imageUri,
+                maxWidth = 2160,
+                maxHeight = 2340,
+            )
 
             val targetBitmap = if (withLiquidGlassOverlay) {
                 val glassed = applyOpticalGlassTile(decoded, LiquidGlassLook.PRISM)

@@ -61,4 +61,10 @@ class UserPreferencesRepository(private val context: Context) {
             prefs[Keys.AMOLED_MODE] = (modeName == "AMOLED")
         }
     }
+
+    suspend fun setActiveThemeId(themeId: String) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.ACTIVE_THEME_ID] = themeId
+        }
+    }
 }

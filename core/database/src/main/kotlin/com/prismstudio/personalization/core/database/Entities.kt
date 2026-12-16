@@ -49,3 +49,22 @@ data class WidgetInstanceEntity(
     val schemaVersion: Int,
     val updatedAtEpochMs: Long,
 )
+
+@Entity(tableName = "weather_cache")
+data class WeatherCacheEntity(
+    @PrimaryKey val locationKey: String,
+    val latitude: Double,
+    val longitude: Double,
+    val cityName: String,
+    val country: String,
+    val temperatureC: Double,
+    val apparentTempC: Double,
+    val humidityPct: Int,
+    val windSpeedKmh: Double,
+    val weatherCode: Int,
+    val isDay: Boolean,
+    val dailyMinC: Double,
+    val dailyMaxC: Double,
+    val fetchedAtEpochMs: Long,
+    val attribution: String,
+)

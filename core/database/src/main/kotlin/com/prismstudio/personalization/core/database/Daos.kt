@@ -26,6 +26,12 @@ interface StudioProjectDao {
     @Query("SELECT * FROM studio_projects ORDER BY updatedAtEpochMs DESC")
     fun observeAll(): Flow<List<StudioProjectEntity>>
 
+    @Query("SELECT * FROM studio_projects WHERE projectType = :projectType ORDER BY updatedAtEpochMs DESC")
+    fun observeByType(projectType: String): Flow<List<StudioProjectEntity>>
+
+    @Query("SELECT * FROM studio_projects WHERE id = :id LIMIT 1")
+    suspend fun getById(id: String): StudioProjectEntity?
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsert(project: StudioProjectEntity)
 
@@ -44,12 +50,30 @@ interface ThemePresetDao {
 
 @Dao
 interface WidgetInstanceDao {
+    @Query("SELECT * FROM widget_instances WHERE appWidgetId = :appWidgetId LIMIT 1")
+    suspend fun getByWidgetId(appWidgetId: Int): WidgetInstanceEntity?
+
+    @Query("SELECT * FROM widget_instances WHERE appWidgetId = :appWidgetId LIMIT 1")
+    fun observeByWidgetId(appWidgetId: Int): Flow<WidgetInstanceEntity?>
+
     @Query("SELECT * FROM widget_instances ORDER BY updatedAtEpochMs DESC")
     fun observeAll(): Flow<List<WidgetInstanceEntity>>
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
-    suspend fun upsert(widget: WidgetInstanceEntity)
+    suspend fun upsert(entity: WidgetInstanceEntity)
 
     @Query("DELETE FROM widget_instances WHERE appWidgetId = :appWidgetId")
     suspend fun deleteByWidgetId(appWidgetId: Int)
+}
+
+@Dao
+interface WeatherCacheDao {
+    @Query("SELECT * FROM weather_cache WHERE locationKey = :key LIMIT 1")
+    suspend fun getByLocationKey(key: String): WeatherCacheEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(entity: WeatherCacheEntity)
+
+    @Query("DELETE FROM weather_cache")
+    suspend fun deleteAll()
 }

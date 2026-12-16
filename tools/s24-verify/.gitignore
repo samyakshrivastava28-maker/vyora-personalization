@@ -1,0 +1,11 @@
+reports/*.json
+reports/*.md
+reports/*.png
+reports/*.mp4
+reports/*.log
+reports/*.jpg
+reports/*.xml
+reports/*.db
+reports/*.db-wal
+reports/*.db-shm
+reports/screenshots/
