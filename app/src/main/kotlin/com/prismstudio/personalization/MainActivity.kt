@@ -46,6 +46,7 @@ import androidx.navigation.compose.rememberNavController
 import com.prismstudio.personalization.core.data.UserPreferences
 import com.prismstudio.personalization.core.designsystem.StudioColors
 import com.prismstudio.personalization.core.designsystem.StudioTheme
+import com.prismstudio.personalization.core.designsystem.StudioThemeMode
 import com.prismstudio.personalization.feature.creator.CreatorScreen
 import com.prismstudio.personalization.feature.discover.DiscoverScreen
 import com.prismstudio.personalization.feature.studio.StudioScreen
@@ -77,7 +78,10 @@ class MainActivity : ComponentActivity() {
                 .collectAsStateWithLifecycle(initialValue = UserPreferences())
             var showIntro by remember { mutableStateOf(true) }
 
-            StudioTheme(amoledMode = prefs.amoledMode) {
+            val resolvedMode = runCatching { StudioThemeMode.valueOf(prefs.themeModeName) }
+                .getOrDefault(StudioThemeMode.AMOLED)
+
+            StudioTheme(themeMode = resolvedMode) {
                 if (showIntro) {
                     VyoraIntroScreen(onFinished = { showIntro = false })
                 } else {
@@ -123,8 +127,8 @@ private fun PrismStudioShell(
                     StudioScreen(
                         capabilities = container.deviceCapabilities,
                         preferences = preferences,
-                        onToggleAmoled = { enabled ->
-                            scope.launch { container.preferencesRepository.setAmoledMode(enabled) }
+                        onSelectThemeMode = { modeName ->
+                            scope.launch { container.preferencesRepository.setThemeMode(modeName) }
                         },
                     )
                 }

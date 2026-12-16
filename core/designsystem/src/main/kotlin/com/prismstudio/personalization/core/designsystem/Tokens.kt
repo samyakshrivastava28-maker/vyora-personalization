@@ -49,32 +49,27 @@ val StudioTypography = Typography(
         lineHeight = 34.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.5).sp,
-        color = StudioColors.TextPrimary,
     ),
     headlineSmall = TextStyle(
         fontSize = 20.sp,
         lineHeight = 26.sp,
         fontWeight = FontWeight.Bold,
         letterSpacing = (-0.25).sp,
-        color = StudioColors.TextPrimary,
     ),
     titleMedium = TextStyle(
         fontSize = 15.sp,
         lineHeight = 20.sp,
         fontWeight = FontWeight.SemiBold,
-        color = StudioColors.TextPrimary,
     ),
     bodyMedium = TextStyle(
         fontSize = 13.sp,
         lineHeight = 19.sp,
         fontWeight = FontWeight.Normal,
-        color = StudioColors.TextSecondary,
     ),
     labelMedium = TextStyle(
         fontSize = 12.sp,
         lineHeight = 16.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = 0.3.sp,
-        color = StudioColors.TextSecondary,
     ),
 )

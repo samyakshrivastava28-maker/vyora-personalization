@@ -13,7 +13,8 @@ private val Context.studioDataStore by preferencesDataStore(name = "studio_prefe
 
 data class UserPreferences(
     val qualityProfile: QualityProfile = QualityProfile.BALANCED,
-    val amoledMode: Boolean = false,
+    val amoledMode: Boolean = true,
+    val themeModeName: String = "AMOLED",
     val activeThemeId: String = "obsidian-prism",
 )
 
@@ -22,6 +23,7 @@ class UserPreferencesRepository(private val context: Context) {
     private object Keys {
         val QUALITY_PROFILE = stringPreferencesKey("quality_profile")
         val AMOLED_MODE = booleanPreferencesKey("amoled_mode")
+        val THEME_MODE = stringPreferencesKey("theme_mode")
         val ACTIVE_THEME_ID = stringPreferencesKey("active_theme_id")
     }
 
@@ -29,10 +31,13 @@ class UserPreferencesRepository(private val context: Context) {
         val profileName = prefs[Keys.QUALITY_PROFILE] ?: QualityProfile.BALANCED.name
         val profile = runCatching { QualityProfile.valueOf(profileName) }
             .getOrDefault(QualityProfile.BALANCED)
+        val amoled = prefs[Keys.AMOLED_MODE] ?: true
+        val themeMode = prefs[Keys.THEME_MODE] ?: if (amoled) "AMOLED" else "DARK"
 
         UserPreferences(
             qualityProfile = profile,
-            amoledMode = prefs[Keys.AMOLED_MODE] ?: false,
+            amoledMode = amoled,
+            themeModeName = themeMode,
             activeThemeId = prefs[Keys.ACTIVE_THEME_ID] ?: "obsidian-prism",
         )
     }
@@ -46,6 +51,14 @@ class UserPreferencesRepository(private val context: Context) {
     suspend fun setAmoledMode(enabled: Boolean) {
         context.studioDataStore.edit { prefs ->
             prefs[Keys.AMOLED_MODE] = enabled
+            prefs[Keys.THEME_MODE] = if (enabled) "AMOLED" else "DARK"
+        }
+    }
+
+    suspend fun setThemeMode(modeName: String) {
+        context.studioDataStore.edit { prefs ->
+            prefs[Keys.THEME_MODE] = modeName
+            prefs[Keys.AMOLED_MODE] = (modeName == "AMOLED")
         }
     }
 }
