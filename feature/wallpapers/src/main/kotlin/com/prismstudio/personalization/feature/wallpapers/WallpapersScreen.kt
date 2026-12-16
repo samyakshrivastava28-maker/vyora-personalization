@@ -443,81 +443,73 @@ fun WallpapersScreen(
             ) {
                 when (val step = applyStep) {
                     ApplyStep.ChooseDestination -> {
-                        Text("Where do you want to add this?", style = MaterialTheme.typography.headlineSmall)
-                        Text(
-                            "For a live ticking clock & glass motion, set as Live Wallpaper:",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = StudioColors.TextSecondary,
-                        )
+                        if (selectedSystemUri == null) {
+                            Text("Apply Live Motion Wallpaper", style = MaterialTheme.typography.headlineSmall)
+                            Text(
+                                "Your customized 3D depth, glass, colors & clock are saved. Tap below and choose Home screen or Home screen and lock screen:",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StudioColors.TextSecondary,
+                            )
 
-                        Button(
-                            modifier = Modifier.fillMaxWidth(),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = StudioColors.SolarGold,
-                                contentColor = Color.Black,
-                            ),
-                            onClick = {
-                                val comp = customComposition
-                                    ?: savedActiveComposition
-                                    ?: selectedPreset?.toLiveComposition()
-                                    ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StudioColors.SolarGold,
+                                    contentColor = Color.Black,
+                                ),
+                                onClick = {
+                                    val comp = customComposition
+                                        ?: savedActiveComposition
+                                        ?: selectedPreset?.toLiveComposition()
+                                        ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
+                                    scope.launch {
+                                        persistLiveCompositionSuspend(comp)
+                                        applyStep = ApplyStep.Idle
+                                        selectedPreset = null
+                                        LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                                    }
+                                },
+                            ) { Text("Set on Home / Lock Screen (Live)", color = Color.Black) }
+                        } else {
+                            Text("Where do you want to add this photo?", style = MaterialTheme.typography.headlineSmall)
+
+                            fun runStaticApply(label: String, flags: Int) {
                                 scope.launch {
-                                    persistLiveCompositionSuspend(comp)
-                                    applyStep = ApplyStep.Idle
-                                    selectedPreset = null
-                                    LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
-                                }
-                            },
-                        ) { Text("Apply Live Motion Wallpaper (Home & Lock)", color = Color.Black) }
-
-                        Text(
-                            "Or apply a static snapshot (clock does not tick on static images):",
-                            style = MaterialTheme.typography.labelSmall,
-                            color = StudioColors.TextSecondary,
-                            modifier = Modifier.padding(top = StudioSpacing.xs),
-                        )
-
-                        fun runStaticApply(label: String, flags: Int) {
-                            scope.launch {
-                                applyStep = ApplyStep.Processing("Step 1/2: Rendering Liquid Glass...")
-                                delay(250)
-                                applyStep = ApplyStep.Processing("Step 2/2: Adding to $label...")
-                                val res = if (selectedSystemUri != null) {
-                                    LiquidGlassWallpaperEngine.applySystemImageWallpaper(
+                                    applyStep = ApplyStep.Processing("Step 1/2: Rendering Liquid Glass...")
+                                    delay(250)
+                                    applyStep = ApplyStep.Processing("Step 2/2: Adding to $label...")
+                                    val res = LiquidGlassWallpaperEngine.applySystemImageWallpaper(
                                         context, selectedSystemUri!!, applyGlassToSystem, flags,
                                     )
-                                } else {
-                                    val target = selectedPreset ?: LiquidGlassWallpaperEngine.presets.first()
-                                    LiquidGlassWallpaperEngine.applyWallpaper(context, target, flags)
-                                }
-                                applyStep = res.fold(
-                                    onSuccess = { ApplyStep.Done("Added static wallpaper to $label!") },
-                                    onFailure = { ApplyStep.Done("Error: ${it.message}") },
-                                )
-                            }
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            OutlinedButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = { runStaticApply("Home Screen", WallpaperManager.FLAG_SYSTEM) },
-                            ) { Text("Home") }
-                            OutlinedButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = { runStaticApply("Lock Screen", WallpaperManager.FLAG_LOCK) },
-                            ) { Text("Lock") }
-                            OutlinedButton(
-                                modifier = Modifier.weight(1f),
-                                onClick = {
-                                    runStaticApply(
-                                        "Home & Lock",
-                                        WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
+                                    applyStep = res.fold(
+                                        onSuccess = { ApplyStep.Done("Added photo wallpaper to $label!") },
+                                        onFailure = { ApplyStep.Done("Error: ${it.message}") },
                                     )
-                                },
-                            ) { Text("Both") }
+                                }
+                            }
+
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { runStaticApply("Home Screen", WallpaperManager.FLAG_SYSTEM) },
+                                ) { Text("Home") }
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = { runStaticApply("Lock Screen", WallpaperManager.FLAG_LOCK) },
+                                ) { Text("Lock") }
+                                OutlinedButton(
+                                    modifier = Modifier.weight(1f),
+                                    onClick = {
+                                        runStaticApply(
+                                            "Home & Lock",
+                                            WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK,
+                                        )
+                                    },
+                                ) { Text("Both") }
+                            }
                         }
                     }
 
