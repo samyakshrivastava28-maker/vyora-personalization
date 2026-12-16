@@ -28,6 +28,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -42,6 +43,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import com.prismstudio.personalization.core.data.StudioProjectRepository
 import com.prismstudio.personalization.core.data.WidgetInstanceRepository
 import com.prismstudio.personalization.core.designsystem.LiquidGlassCard
 import com.prismstudio.personalization.core.designsystem.StudioColors
@@ -49,6 +51,7 @@ import com.prismstudio.personalization.core.designsystem.StudioSpacing
 import com.prismstudio.personalization.core.designsystem.VyoraSurfaceStyle
 import com.prismstudio.personalization.core.model.ClockFormat
 import com.prismstudio.personalization.core.model.ClockMode
+import com.prismstudio.personalization.core.model.ConfigJson
 import com.prismstudio.personalization.core.model.LiquidGlassLook
 import com.prismstudio.personalization.core.model.WeatherSnapshot
 import com.prismstudio.personalization.core.model.WidgetConfig
@@ -65,11 +68,15 @@ fun WidgetsScreen(
     initialConfig: WidgetConfig = WidgetConfig(appWidgetId = 0, widgetType = WidgetType.CLOCK_DIGITAL.name),
     weatherRepository: WeatherRepository? = null,
     widgetRepository: WidgetInstanceRepository? = null,
+    studioProjectRepository: StudioProjectRepository? = null,
     onApplyConfiguredWidget: ((WidgetConfig) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val savedWidgetDrafts by (studioProjectRepository?.observeByType("WIDGET_DRAFT")
+        ?.collectAsState(initial = emptyList())
+        ?: remember { mutableStateOf(emptyList()) })
     var config by remember(initialConfig.appWidgetId) { mutableStateOf(initialConfig) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
     var cityInput by remember(initialConfig.appWidgetId) {
@@ -310,14 +317,13 @@ fun WidgetsScreen(
             }
         }
 
-        // Save / Reset / Pin Actions
+        // Save / Draft / Reset / Pin Actions
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.spacedBy(StudioSpacing.sm),
             ) {
                 OutlinedButton(
-                    modifier = Modifier.weight(1f),
                     onClick = {
                         config = WidgetConfig(
                             appWidgetId = config.appWidgetId,
@@ -327,12 +333,28 @@ fun WidgetsScreen(
                     },
                 ) { Text("Reset") }
 
+                OutlinedButton(
+                    modifier = Modifier.weight(1f),
+                    onClick = {
+                        scope.launch {
+                            val draftId = "wdraft-${config.widgetType}-${System.currentTimeMillis() / 1000}"
+                            studioProjectRepository?.saveProject(
+                                id = draftId,
+                                name = "${config.resolvedWidgetType().name.replace('_', ' ')} (${config.surfaceStyle.name})",
+                                projectType = "WIDGET_DRAFT",
+                                configJson = ConfigJson.encode(config),
+                            )
+                            statusMsg = "Saved widget draft."
+                        }
+                    },
+                ) { Text("Save Draft") }
+
                 if (onApplyConfiguredWidget != null) {
                     Button(
                         modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
                         onClick = { onApplyConfiguredWidget(config) },
-                    ) { Text("Save & Apply", color = Color.Black) }
+                    ) { Text("Apply", color = Color.Black) }
                 } else {
                     Button(
                         modifier = Modifier.weight(1f),
@@ -344,6 +366,55 @@ fun WidgetsScreen(
                             pinCurrentWidget()
                         },
                     ) { Text("Add to Home", color = Color.Black) }
+                }
+            }
+        }
+
+        if (savedWidgetDrafts.isNotEmpty()) {
+            item {
+                Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
+                    Text("Saved Widget Drafts", style = MaterialTheme.typography.headlineSmall)
+                    savedWidgetDrafts.forEach { entity ->
+                        val draftCfg = remember(entity.id, entity.updatedAtEpochMs) {
+                            runCatching { ConfigJson.decode<WidgetConfig>(entity.configJson) }.getOrNull()
+                        }
+                        if (draftCfg != null) {
+                            LiquidGlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                look = draftCfg.stylePreset,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
+                                    Text(entity.name, style = MaterialTheme.typography.titleMedium)
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                config = draftCfg
+                                                statusMsg = "Loaded '${entity.name}' into editor."
+                                            },
+                                        ) { Text("Customize") }
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
+                                            onClick = {
+                                                config = draftCfg
+                                                scope.launch { widgetRepository?.saveConfig(draftCfg) }
+                                                pinCurrentWidget()
+                                            },
+                                        ) { Text("Apply", color = Color.Black) }
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch { studioProjectRepository?.deleteProject(entity.id) }
+                                            },
+                                        ) { Text("Delete") }
+                                    }
+                                }
+                            }
+                        }
+                    }
                 }
             }
         }

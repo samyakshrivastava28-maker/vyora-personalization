@@ -24,6 +24,7 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:data"))
+    implementation(project(":core:database"))
     implementation(project(":core:network"))
     implementation(project(":engine:widget"))
     implementation(platform(libs.androidx.compose.bom))

@@ -28,6 +28,7 @@ class WallpapersScreenTest {
         }
 
         composeRule.onNodeWithText("Skyline Depth").performClick()
+        composeRule.onNodeWithText("Customize").performClick()
         composeRule.onNodeWithText("Live Clock Overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Clock Design").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Glass & Color").performClick()
@@ -36,6 +37,7 @@ class WallpapersScreenTest {
         composeRule.onNodeWithText("Motion").performClick()
         composeRule.onNodeWithText("Motion Profile Addon").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Gyroscope 3D Tilt").performScrollTo().assertIsDisplayed()
-        composeRule.onNodeWithText("Save & Apply").assertIsDisplayed()
+        composeRule.onNodeWithText("Save Draft").assertIsDisplayed()
+        composeRule.onNodeWithText("Apply").assertIsDisplayed()
     }
 }

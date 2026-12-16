@@ -95,6 +95,7 @@ import javax.microedition.khronos.opengles.GL10
 
 private sealed interface ApplyStep {
     data object Idle : ApplyStep
+    data class PresetAction(val preset: LiquidGlassWallpaperPreset) : ApplyStep
     data object ChooseDestination : ApplyStep
     data class Processing(val message: String) : ApplyStep
     data class Done(val message: String) : ApplyStep
@@ -128,15 +129,62 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
     val bgLong = bgBottomColor.toLong() and 0xFFFFFFFFL
     val clockLong = clockColor.toLong() and 0xFFFFFFFFL
 
-    val primaryShape = when (subject) {
-        ForegroundSubject.ORBITAL_RING -> GlassShapeType.RING_TORUS
-        ForegroundSubject.LIQUID_PRISM -> GlassShapeType.PRISM
-        ForegroundSubject.GLASS_MONOLITH -> GlassShapeType.CUBE
-        ForegroundSubject.MOUNTAIN_PEAK -> GlassShapeType.CRYSTAL
-    }
-    val sceneType = when (category) {
-        WallpaperCategory.DEPTH_CLOCK -> SceneType.DEPTH_PARALLAX
-        WallpaperCategory.LIQUID_GLASS -> SceneType.LIQUID_GLASS_ORBS
+    val (sceneType, clockStyle, customObjects) = when (id) {
+        "depth-skyline" -> Triple(
+            SceneType.DEPTH_PARALLAX,
+            "DIGITAL_OUTLINE",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.PRISM, posX = 0.50f, posY = 0.62f, widthScale = 1.25f, heightScale = 1.25f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.CAPSULE, posX = 0.24f, posY = 0.44f, widthScale = 0.72f, heightScale = 0.55f, rotationDeg = -22f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.38f, widthScale = 0.52f, heightScale = 0.52f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
+        "depth-neon-peak" -> Triple(
+            SceneType.WAVE_FIELD,
+            "DIGITAL_GRADIENT",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.CRYSTAL, posX = 0.50f, posY = 0.58f, widthScale = 1.30f, heightScale = 1.40f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.LIQUID_BLOB, posX = 0.74f, posY = 0.46f, widthScale = 0.85f, heightScale = 0.85f, distortion = 0.75f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.SPHERE, posX = 0.22f, posY = 0.72f, widthScale = 0.60f, heightScale = 0.60f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
+        "depth-solar-eclipse" -> Triple(
+            SceneType.PARTICLE_NEBULA,
+            "ANALOG_GLASS",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.50f, posY = 0.60f, widthScale = 1.35f, heightScale = 1.35f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.SPHERE, posX = 0.50f, posY = 0.60f, widthScale = 0.65f, heightScale = 0.65f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.22f, posY = 0.34f, widthScale = 0.48f, heightScale = 0.48f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
+        "glass-prism-obsidian" -> Triple(
+            SceneType.FLUID_RIBBONS,
+            "DIGITAL_GLASS",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.CUBE, posX = 0.46f, posY = 0.54f, widthScale = 1.15f, heightScale = 1.15f, rotationDeg = 18f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.PRISM, posX = 0.72f, posY = 0.68f, widthScale = 0.90f, heightScale = 0.90f, rotationDeg = -14f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.CURVED_PANEL, posX = 0.24f, posY = 0.40f, widthScale = 0.75f, heightScale = 0.55f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
+        "glass-dome-nebula" -> Triple(
+            SceneType.LIQUID_GLASS_ORBS,
+            "DIGITAL_MINIMAL",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.SPHERE, posX = 0.34f, posY = 0.52f, widthScale = 1.10f, heightScale = 1.10f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.LIQUID_BLOB, posX = 0.68f, posY = 0.62f, widthScale = 1.05f, heightScale = 1.05f, distortion = 0.9f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.70f, posY = 0.36f, widthScale = 0.55f, heightScale = 0.55f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-4", shape = GlassShapeType.CAPSULE, posX = 0.26f, posY = 0.74f, widthScale = 0.80f, heightScale = 0.50f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+            ),
+        )
+        else -> Triple(
+            SceneType.FLUID_GRADIENT,
+            "ANALOG_CLASSIC",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.52f, posY = 0.62f, widthScale = 1.15f, heightScale = 1.15f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.CRYSTAL, posX = 0.26f, posY = 0.48f, widthScale = 0.78f, heightScale = 0.92f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.44f, widthScale = 0.52f, heightScale = 0.52f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
     }
 
     return LiveCompositionConfig(
@@ -150,32 +198,12 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
             backgroundColorHex = bgLong,
             clockOverlay = ClockOverlayConfig(
                 enabled = true,
+                clockStyle = clockStyle,
                 clockColorHex = clockLong,
-                positionY = 0.28f,
+                positionY = 0.26f,
             ),
         ),
-        objects = listOf(
-            GlassObjectConfig(
-                id = "obj-1",
-                shape = primaryShape,
-                posX = 0.5f,
-                posY = 0.58f,
-                widthScale = 1.1f,
-                heightScale = 1.1f,
-                tintColorHex = primaryLong,
-                secondaryColorHex = secondaryLong,
-            ),
-            GlassObjectConfig(
-                id = "obj-2",
-                shape = GlassShapeType.BUBBLE,
-                posX = 0.26f,
-                posY = 0.42f,
-                widthScale = 0.65f,
-                heightScale = 0.65f,
-                tintColorHex = secondaryLong,
-                secondaryColorHex = primaryLong,
-            ),
-        ),
+        objects = customObjects,
     )
 }
 
@@ -197,6 +225,11 @@ fun WallpapersScreen(
             runCatching { ConfigJson.decode<LiveCompositionConfig>(entity.configJson) }.getOrNull()
         }
     }
+
+    val savedDraftProjects by (studioProjectRepository?.observeByType("WALLPAPER_DRAFT")
+        ?.collectAsState(initial = emptyList())
+        ?: remember { mutableStateOf(emptyList()) })
+    var draftStatusMsg by remember { mutableStateOf<String?>(null) }
 
     var selectedPreset by remember { mutableStateOf<LiquidGlassWallpaperPreset?>(null) }
     var customComposition by remember { mutableStateOf<LiveCompositionConfig?>(null) }
@@ -236,6 +269,16 @@ fun WallpapersScreen(
             id = "live-active-wallpaper",
             name = comp.scene.name,
             projectType = "LIVE_SCENE",
+            configJson = ConfigJson.encode(comp),
+        )
+    }
+
+    suspend fun saveDraftSuspend(comp: LiveCompositionConfig) {
+        val draftId = "draft-${comp.scene.id}-${System.currentTimeMillis() / 1000}"
+        studioProjectRepository?.saveProject(
+            id = draftId,
+            name = comp.scene.name,
+            projectType = "WALLPAPER_DRAFT",
             configJson = ConfigJson.encode(comp),
         )
     }
@@ -340,8 +383,7 @@ fun WallpapersScreen(
                             preset = preset,
                             bitmap = carouselPreviews[preset],
                             onClick = {
-                                selectedPreset = preset
-                                customComposition = preset.toLiveComposition()
+                                applyStep = ApplyStep.PresetAction(preset)
                                 selectedSystemUri = null
                             },
                         )
@@ -372,8 +414,7 @@ fun WallpapersScreen(
                             preset = preset,
                             bitmap = carouselPreviews[preset],
                             onClick = {
-                                selectedPreset = preset
-                                customComposition = preset.toLiveComposition()
+                                applyStep = ApplyStep.PresetAction(preset)
                                 selectedSystemUri = null
                             },
                         )
@@ -411,6 +452,70 @@ fun WallpapersScreen(
                 }
             }
         }
+
+        if (savedDraftProjects.isNotEmpty()) {
+            item {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = StudioSpacing.md),
+                    verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm),
+                ) {
+                    Text("Saved Wallpaper Drafts", style = MaterialTheme.typography.headlineSmall)
+                    draftStatusMsg?.let {
+                        Text(it, style = MaterialTheme.typography.labelMedium, color = StudioColors.SolarGold)
+                    }
+                    savedDraftProjects.forEach { entity ->
+                        val draftComp = remember(entity.id, entity.updatedAtEpochMs) {
+                            runCatching { ConfigJson.decode<LiveCompositionConfig>(entity.configJson) }.getOrNull()
+                        }
+                        if (draftComp != null) {
+                            LiquidGlassCard(
+                                modifier = Modifier.fillMaxWidth(),
+                                look = draftComp.scene.glassMaterial.look,
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
+                                    Text(draftComp.scene.name, style = MaterialTheme.typography.titleMedium)
+                                    Text(
+                                        "${draftComp.scene.sceneType.name.replace('_', ' ')} • ${draftComp.scene.clockOverlay.clockStyle.replace('_', ' ')}",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = StudioColors.TextSecondary,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                    ) {
+                                        OutlinedButton(
+                                            modifier = Modifier.weight(1f),
+                                            onClick = {
+                                                selectedPreset = LiquidGlassWallpaperEngine.presets.first()
+                                                customComposition = draftComp
+                                                selectedSystemUri = null
+                                            },
+                                        ) { Text("Customize") }
+                                        Button(
+                                            modifier = Modifier.weight(1f),
+                                            colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
+                                            onClick = {
+                                                scope.launch {
+                                                    persistLiveCompositionSuspend(draftComp)
+                                                    LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                                                }
+                                            },
+                                        ) { Text("Apply", color = Color.Black) }
+                                        OutlinedButton(
+                                            onClick = {
+                                                scope.launch { studioProjectRepository?.deleteProject(entity.id) }
+                                            },
+                                        ) { Text("Delete") }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 
     val activePreset = selectedPreset
@@ -422,9 +527,19 @@ fun WallpapersScreen(
             enableGlPreview = enableGlPreview,
             onCompositionChange = { customComposition = it },
             onDismiss = { selectedPreset = null },
+            onSaveDraftClick = {
+                scope.launch {
+                    saveDraftSuspend(activeComp)
+                    draftStatusMsg = "Saved '${activeComp.scene.name}' as draft."
+                    selectedPreset = null
+                    applyStep = ApplyStep.Done("Saved '${activeComp.scene.name}' to Drafts!")
+                }
+            },
             onSetWallpaperClick = {
-                persistLiveComposition(activeComp)
-                applyStep = ApplyStep.ChooseDestination
+                scope.launch {
+                    persistLiveCompositionSuspend(activeComp)
+                    applyStep = ApplyStep.ChooseDestination
+                }
             },
         )
     }
@@ -442,6 +557,49 @@ fun WallpapersScreen(
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
                 when (val step = applyStep) {
+                    is ApplyStep.PresetAction -> {
+                        val preset = step.preset
+                        Text(preset.title, style = MaterialTheme.typography.headlineSmall)
+                        Text(preset.subtitle, style = MaterialTheme.typography.bodySmall, color = StudioColors.TextSecondary)
+
+                        Button(
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StudioColors.SolarGold,
+                                contentColor = Color.Black,
+                            ),
+                            onClick = {
+                                selectedPreset = preset
+                                customComposition = preset.toLiveComposition()
+                                applyStep = ApplyStep.Idle
+                            },
+                        ) { Text("Customize", color = Color.Black) }
+
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val comp = preset.toLiveComposition()
+                                customComposition = comp
+                                scope.launch {
+                                    persistLiveCompositionSuspend(comp)
+                                    applyStep = ApplyStep.Idle
+                                    LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                                }
+                            },
+                        ) { Text("Apply Directly (Home / Lock)") }
+
+                        OutlinedButton(
+                            modifier = Modifier.fillMaxWidth(),
+                            onClick = {
+                                val comp = preset.toLiveComposition()
+                                scope.launch {
+                                    saveDraftSuspend(comp)
+                                    applyStep = ApplyStep.Done("Saved '${preset.title}' to Drafts!")
+                                }
+                            },
+                        ) { Text("Save as Draft") }
+                    }
+
                     ApplyStep.ChooseDestination -> {
                         if (selectedSystemUri == null) {
                             Text("Apply Live Motion Wallpaper", style = MaterialTheme.typography.headlineSmall)
@@ -580,6 +738,7 @@ private fun InteractiveWallpaperCustomizerDialog(
     enableGlPreview: Boolean,
     onCompositionChange: (LiveCompositionConfig) -> Unit,
     onDismiss: () -> Unit,
+    onSaveDraftClick: () -> Unit,
     onSetWallpaperClick: () -> Unit,
 ) {
     var showControls by remember { mutableStateOf(true) }
@@ -1177,17 +1336,22 @@ private fun InteractiveWallpaperCustomizerDialog(
 
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     OutlinedButton(onClick = onDismiss) { Text("Back") }
+                    OutlinedButton(
+                        modifier = Modifier.weight(1f),
+                        onClick = onSaveDraftClick,
+                    ) { Text("Save Draft") }
                     Button(
+                        modifier = Modifier.weight(1f),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = StudioColors.SolarGold,
                             contentColor = Color.Black,
                         ),
                         onClick = onSetWallpaperClick,
-                    ) { Text("Save & Apply", color = Color.Black) }
+                    ) { Text("Apply", color = Color.Black) }
                 }
             }
         }

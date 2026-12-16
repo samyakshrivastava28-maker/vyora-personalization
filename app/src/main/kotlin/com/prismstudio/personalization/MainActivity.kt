@@ -127,6 +127,7 @@ private fun PrismStudioShell(
                     WidgetsScreen(
                         weatherRepository = container.weatherRepository,
                         widgetRepository = container.widgetInstanceRepository,
+                        studioProjectRepository = container.studioProjectRepository,
                     )
                 }
                 composable(TopLevelDestination.CREATE.route) {
