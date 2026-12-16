@@ -1,0 +1,51 @@
+package com.prismstudio.personalization.core.database
+
+import androidx.room.Entity
+import androidx.room.PrimaryKey
+
+@Entity(tableName = "wallpapers")
+data class WallpaperEntity(
+    @PrimaryKey val id: String,
+    val title: String,
+    val category: String,
+    val width: Int,
+    val height: Int,
+    val format: String,
+    val fileSizeBytes: Long,
+    val isAmoled: Boolean,
+    val sourceType: String,
+    val localUri: String,
+    val isFavorite: Boolean,
+    val schemaVersion: Int,
+    val createdAtEpochMs: Long,
+)
+
+@Entity(tableName = "studio_projects")
+data class StudioProjectEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val projectType: String,
+    val configJson: String,
+    val thumbnailUri: String?,
+    val schemaVersion: Int,
+    val updatedAtEpochMs: Long,
+)
+
+@Entity(tableName = "theme_presets")
+data class ThemePresetEntity(
+    @PrimaryKey val id: String,
+    val name: String,
+    val configJson: String,
+    val isActive: Boolean,
+    val schemaVersion: Int,
+    val updatedAtEpochMs: Long,
+)
+
+@Entity(tableName = "widget_instances")
+data class WidgetInstanceEntity(
+    @PrimaryKey val appWidgetId: Int,
+    val widgetType: String,
+    val configJson: String,
+    val schemaVersion: Int,
+    val updatedAtEpochMs: Long,
+)

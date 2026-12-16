@@ -1,0 +1,8 @@
+<resources>
+    <string name="app_name">VYORA</string>
+    <string name="widget_glass_clock_name">VYORA Liquid Glass Clock</string>
+    <string name="widget_glass_clock_desc">Futuristic frosted &amp; prism glass clock widget by S Web Hub</string>
+    <string name="widget_battery_name">VYORA Liquid Glass Battery</string>
+    <string name="widget_battery_desc">iOS-style translucent glass battery ring widget by S Web Hub</string>
+    <string name="live_wallpaper_desc">VYORA Liquid Glass Live — Interactive prism glass, live clock &amp; gyro motion by S Web Hub</string>
+</resources>
