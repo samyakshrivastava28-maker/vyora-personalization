@@ -102,6 +102,20 @@ class WidgetInstanceRepository(
                 dataSource = "OPEN_METEO",
                 updateIntervalMinutes = 30,
             )
+            WidgetType.CRYPTO_TICKER -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                widgetType = WidgetType.CRYPTO_TICKER.name,
+                stylePreset = LiquidGlassLook.PRISM,
+                dataSource = "COINGECKO",
+                updateIntervalMinutes = 15,
+            )
+            WidgetType.DAILY_QUOTE -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                widgetType = WidgetType.DAILY_QUOTE.name,
+                stylePreset = LiquidGlassLook.CRYSTAL,
+                dataSource = "ADVICESLIP",
+                updateIntervalMinutes = 60,
+            )
         }
     }
 

@@ -1,6 +1,8 @@
 package com.prismstudio.personalization.engine.wallpaper
 
+import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -29,10 +31,15 @@ import kotlin.math.sin
  * Shared OpenGL ES 2.0 renderer used by both VyoraLiveWallpaperService and the in-app
  * 3D Motion Studio preview so live wallpaper output matches preview behavior.
  */
-class VyoraSceneShaderRenderer {
+class VyoraSceneShaderRenderer(
+    private val context: Context? = null,
+) {
 
     private var program = 0
     private var clockTexId = 0
+    private var bgTexId = 0
+    private var hasBgTex = false
+    private var lastBgAsset = ""
     private var lastClockKey = ""
 
     fun initGl() {
@@ -44,20 +51,27 @@ class VyoraSceneShaderRenderer {
             GLES20.glLinkProgram(it)
         }
 
-        val textures = IntArray(1)
-        GLES20.glGenTextures(1, textures, 0)
+        val textures = IntArray(2)
+        GLES20.glGenTextures(2, textures, 0)
         clockTexId = textures[0]
-        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, clockTexId)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
-        GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        bgTexId = textures[1]
+        listOf(clockTexId, bgTexId).forEach { id ->
+            GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, id)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MIN_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_MAG_FILTER, GLES20.GL_LINEAR)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_S, GLES20.GL_CLAMP_TO_EDGE)
+            GLES20.glTexParameteri(GLES20.GL_TEXTURE_2D, GLES20.GL_TEXTURE_WRAP_T, GLES20.GL_CLAMP_TO_EDGE)
+        }
     }
 
     fun releaseGl() {
         if (clockTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(clockTexId), 0)
+        if (bgTexId != 0) GLES20.glDeleteTextures(1, intArrayOf(bgTexId), 0)
         if (program != 0) GLES20.glDeleteProgram(program)
         clockTexId = 0
+        bgTexId = 0
+        hasBgTex = false
+        lastBgAsset = ""
         program = 0
     }
 
@@ -81,6 +95,7 @@ class VyoraSceneShaderRenderer {
     ) {
         if (program == 0) return
         GLES20.glViewport(0, 0, width.coerceAtLeast(1), height.coerceAtLeast(1))
+        updateBackgroundTextureIfNeeded(composition.scene.backgroundAssetPath)
         updateClockTextureIfNeeded(composition.scene.clockOverlay)
 
         GLES20.glUseProgram(program)
@@ -110,6 +125,13 @@ class VyoraSceneShaderRenderer {
 
         val clock = scene.clockOverlay
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uClockEnabled"), if (clock.enabled) 1 else 0)
+        val clockGlassMode = when (clock.clockStyle) {
+            "DIGITAL_GLASS" -> 1
+            "ANALOG_GLASS" -> 2
+            else -> 0
+        }
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uClockGlassMode"), clockGlassMode)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uHasBgTex"), if (hasBgTex) 1 else 0)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uClockPos"), clock.positionX, clock.positionY)
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uClockScale"), clock.clockScale)
 
@@ -154,7 +176,43 @@ class VyoraSceneShaderRenderer {
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, clockTexId)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uClockTex"), 0)
 
+        GLES20.glActiveTexture(GLES20.GL_TEXTURE1)
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTexId)
+        GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uBgTex"), 1)
+
         GLES20.glDrawArrays(GLES20.GL_TRIANGLE_STRIP, 0, 4)
+    }
+
+    private fun updateBackgroundTextureIfNeeded(assetPath: String) {
+        if (assetPath == lastBgAsset) return
+        lastBgAsset = assetPath
+        val ctx = context
+        if (assetPath.isBlank() || ctx == null) {
+            hasBgTex = false
+            return
+        }
+        val loaded = runCatching {
+            if (assetPath.startsWith("content://") || assetPath.startsWith("file://")) {
+                val uri = android.net.Uri.parse(assetPath)
+                ctx.contentResolver.openInputStream(uri)?.use { stream ->
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+            } else {
+                ctx.assets.open(assetPath).use { stream ->
+                    val opts = BitmapFactory.Options().apply { inSampleSize = 1 }
+                    BitmapFactory.decodeStream(stream, null, opts)
+                }
+            }
+        }.getOrNull()
+        if (loaded == null) {
+            hasBgTex = false
+            return
+        }
+        GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, bgTexId)
+        GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, loaded, 0)
+        loaded.recycle()
+        hasBgTex = true
     }
 
     private fun setColorUniform(name: String, hex: Long) {
@@ -204,18 +262,18 @@ class VyoraSceneShaderRenderer {
             val radius = if (clock.showDate) 136f else 156f
             val isGlassDial = clock.clockStyle == "ANALOG_GLASS"
 
-            val dialBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = if (isGlassDial) Color.argb((cAlpha * 0.22f).toInt(), 210, 230, 255)
-                else Color.argb((cAlpha * 0.35f).toInt(), 12, 16, 26)
+            if (!isGlassDial) {
+                val dialBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb((cAlpha * 0.35f).toInt(), 12, 16, 26)
+                }
+                canvas.drawCircle(cx, cy, radius, dialBg)
+                val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 4f
+                    color = Color.argb(cAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                }
+                canvas.drawCircle(cx, cy, radius, rimPaint)
             }
-            canvas.drawCircle(cx, cy, radius, dialBg)
-
-            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                style = Paint.Style.STROKE
-                strokeWidth = if (isGlassDial) 5f else 4f
-                color = Color.argb(cAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
-            }
-            canvas.drawCircle(cx, cy, radius, rimPaint)
 
             val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = Color.argb((cAlpha * 0.7f).toInt(), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
@@ -277,28 +335,6 @@ class VyoraSceneShaderRenderer {
                 canvas.drawText(dateText, 384f, 352f, datePaint)
             }
         } else {
-            if (clock.clockStyle == "DIGITAL_GLASS") {
-                val pillRect = android.graphics.RectF(68f, 38f, 700f, 346f)
-                val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = android.graphics.LinearGradient(
-                        68f, 38f, 700f, 346f,
-                        intArrayOf(
-                            Color.argb((cAlpha * 0.28f).toInt(), 220, 238, 255),
-                            Color.argb((cAlpha * 0.14f).toInt(), 30, 45, 75),
-                        ),
-                        null,
-                        android.graphics.Shader.TileMode.CLAMP,
-                    )
-                }
-                canvas.drawRoundRect(pillRect, 48f, 48f, pillFill)
-                val pillRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = 3.5f
-                    color = Color.argb((cAlpha * 0.72f).toInt(), 255, 255, 255)
-                }
-                canvas.drawRoundRect(pillRect, 48f, 48f, pillRim)
-            }
-
             val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 color = baseColor
                 textSize = if (clock.showSeconds) 132f else 164f
@@ -393,6 +429,8 @@ class VyoraSceneShaderRenderer {
             uniform float uPrimaryAlpha;
             uniform float uSecondaryAlpha;
             uniform int uClockEnabled;
+            uniform int uClockGlassMode;
+            uniform int uHasBgTex;
             uniform vec2 uClockPos;
             uniform float uClockScale;
             uniform int uObjCount;
@@ -401,6 +439,7 @@ class VyoraSceneShaderRenderer {
             uniform vec4 uObjMat[4];
             uniform vec4 uObjTint[4];
             uniform sampler2D uClockTex;
+            uniform sampler2D uBgTex;
 
             vec2 rot2(vec2 p, float a) {
                 float c = cos(a), s = sin(a);
@@ -437,10 +476,18 @@ class VyoraSceneShaderRenderer {
                 vec2 pFar = (uv - 0.5 - tiltShift * 0.35) * vec2(aspect, 1.0);
                 vec2 pMid = (uv - 0.5 - tiltShift * 0.75) * vec2(aspect, 1.0);
                 float t = uTime * 0.4;
-                vec3 col = uBgCol + vec3(0.02, 0.03, 0.05) * (1.0 - uv.y);
-
                 vec3 pCol = uPrimaryCol * uPrimaryAlpha;
                 vec3 sCol = uSecondaryCol * uSecondaryAlpha;
+
+                if (uHasBgTex == 1) {
+                    vec2 bgUv = clamp(vec2(uv.x, 1.0 - uv.y) * 0.93 + 0.035 - uTilt.xy * 0.028, 0.0, 1.0);
+                    vec3 texCol = texture2D(uBgTex, bgUv).rgb;
+                    float touchGlow = exp(-dot(pMid - (uTouch - 0.5) * 0.6, pMid - (uTouch - 0.5) * 0.6) * 5.0);
+                    return clamp(texCol + pCol * touchGlow * 0.16, 0.0, 1.0);
+                }
+
+                vec3 col = uBgCol + vec3(0.02, 0.03, 0.05) * (1.0 - uv.y);
+
                 if (uSceneType == 1) { // FLUID_RIBBONS
                     float r1 = exp(-abs(pMid.y - 0.18 * sin(pMid.x * 4.0 + t)) * 12.0);
                     float r2 = exp(-abs(pFar.y + 0.22 * cos(pFar.x * 3.2 - t * 0.8)) * 10.0);
@@ -468,17 +515,6 @@ class VyoraSceneShaderRenderer {
                     float o2 = exp(-dot(pMid - vec2(0.22, -0.22), pMid - vec2(0.22, -0.22)) * 2.6);
                     float o3 = exp(-dot(pMid - (uTouch - 0.5) * 0.6, pMid - (uTouch - 0.5) * 0.6) * 4.5);
                     col += pCol * (o1 * 0.58 + o3 * 0.24) + sCol * (o2 * 0.54);
-                }
-
-                if (uClockEnabled == 1) {
-                    float halfW = 0.40 * uClockScale;
-                    vec2 halfClk = vec2(halfW, halfW * 0.5 * aspect);
-                    vec2 clkCenter = vec2(uClockPos.x - uTilt.x * 0.018, 1.0 - (uClockPos.y - uTilt.y * 0.018));
-                    vec2 cUv = (uv - (clkCenter - halfClk)) / (halfClk * 2.0);
-                    if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
-                        vec4 clk = texture2D(uClockTex, vec2(cUv.x, 1.0 - cUv.y));
-                        col = mix(col, clk.rgb, clk.a);
-                    }
                 }
                 return col;
             }
@@ -548,6 +584,52 @@ class VyoraSceneShaderRenderer {
 
                         float cover = clamp(0.5 - sd / 0.008, 0.0, 1.0) * mt.w;
                         col = mix(col, clamp(glass, 0.0, 1.0), cover);
+                    }
+                }
+
+                if (uClockEnabled == 1) {
+                    float halfW = 0.40 * uClockScale;
+                    vec2 halfClk = vec2(halfW, halfW * 0.5 * aspect);
+                    vec2 clkCenter = vec2(uClockPos.x - uTilt.x * 0.018, 1.0 - (uClockPos.y - uTilt.y * 0.018));
+
+                    if (uClockGlassMode > 0) {
+                        vec2 gRel = (vUv - clkCenter) * vec2(aspect, 1.0);
+                        float gSd = (uClockGlassMode == 2)
+                            ? (length(gRel) - halfClk.y * 0.92)
+                            : shapeSdf(gRel, vec2(halfClk.x * aspect * 0.84, halfClk.y * 0.86), 4, 0.0, uTime);
+                        if (gSd < 0.008) {
+                            float gEdge = max(-gSd, 0.0);
+                            float gBevel = max(halfClk.y * 0.65, 0.02);
+                            float gt = clamp(1.0 - gEdge / gBevel, 0.0, 1.0);
+                            vec2 gAim = length(gRel) > 0.001 ? normalize(gRel) : vec2(0.0);
+                            float gk = 0.045 * uGlassIntensity * pow(gt, 2.2);
+                            float gDisp = 0.11 * uGlassIntensity;
+                            vec2 gScatter = vec2(0.0045, 0.0045) * uGlassIntensity;
+
+                            vec3 gRef = vec3(
+                                sampleBackground(vUv - gAim * gk * (1.0 + gDisp)).r,
+                                sampleBackground(vUv - gAim * gk).g,
+                                sampleBackground(vUv - gAim * gk * (1.0 - gDisp)).b
+                            );
+                            vec3 gScat = (
+                                sampleBackground(vUv - gAim * gk + gScatter) +
+                                sampleBackground(vUv - gAim * gk - gScatter) +
+                                sampleBackground(vUv - gAim * gk + vec2(-gScatter.x, gScatter.y)) +
+                                sampleBackground(vUv - gAim * gk + vec2(gScatter.x, -gScatter.y))
+                            ) * 0.25;
+                            vec3 gGlass = mix(gRef, gScat, 0.48) + vec3(0.08, 0.11, 0.16) * (0.35 + 0.45 * gt);
+                            float gRim = smoothstep(0.014, 0.0, gEdge) * 0.72;
+                            float gSpec = max(dot(gAim, lightDir2), 0.0) * 0.35 * pow(gt, 1.5);
+                            gGlass += vec3(gSpec) + mix(uPrimaryCol, vec3(1.0), 0.6) * gRim;
+                            float gCover = clamp(0.5 - gSd / 0.008, 0.0, 1.0);
+                            col = mix(col, clamp(gGlass, 0.0, 1.0), gCover * 0.92);
+                        }
+                    }
+
+                    vec2 cUv = (vUv - (clkCenter - halfClk)) / (halfClk * 2.0);
+                    if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
+                        vec4 clk = texture2D(uClockTex, vec2(cUv.x, 1.0 - cUv.y));
+                        col = mix(col, clk.rgb, clk.a);
                     }
                 }
 

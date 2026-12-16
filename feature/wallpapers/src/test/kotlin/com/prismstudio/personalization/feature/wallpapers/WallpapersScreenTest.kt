@@ -27,7 +27,7 @@ class WallpapersScreenTest {
             }
         }
 
-        composeRule.onNodeWithText("Skyline Depth").performClick()
+        composeRule.onNodeWithText("Aurora Titanium").performClick()
         composeRule.onNodeWithText("Customize").performClick()
         composeRule.onNodeWithText("Live Clock Overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Clock Design").performScrollTo().assertIsDisplayed()

@@ -130,6 +130,37 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
     val clockLong = clockColor.toLong() and 0xFFFFFFFFL
 
     val (sceneType, clockStyle, customObjects) = when (id) {
+        "ai-aurora-titanium" -> Triple(
+            SceneType.DEPTH_PARALLAX,
+            "DIGITAL_GLASS",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.SPHERE, posX = 0.76f, posY = 0.48f, widthScale = 0.75f, heightScale = 0.75f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.24f, posY = 0.62f, widthScale = 0.55f, heightScale = 0.55f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+            ),
+        )
+        "ai-obsidian-waves" -> Triple(
+            SceneType.DEPTH_PARALLAX,
+            "DIGITAL_OUTLINE",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.PRISM, posX = 0.28f, posY = 0.52f, widthScale = 0.72f, heightScale = 0.72f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.74f, posY = 0.64f, widthScale = 0.50f, heightScale = 0.50f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+            ),
+        )
+        "ai-cyber-prism" -> Triple(
+            SceneType.DEPTH_PARALLAX,
+            "DIGITAL_GRADIENT",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.50f, posY = 0.48f, widthScale = 0.85f, heightScale = 0.85f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+            ),
+        )
+        "ai-cyber-sentinel" -> Triple(
+            SceneType.DEPTH_PARALLAX,
+            "ANALOG_GLASS",
+            listOf(
+                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.BUBBLE, posX = 0.24f, posY = 0.46f, widthScale = 0.58f, heightScale = 0.58f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
+                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.58f, widthScale = 0.46f, heightScale = 0.46f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
+            ),
+        )
         "depth-skyline" -> Triple(
             SceneType.DEPTH_PARALLAX,
             "DIGITAL_OUTLINE",
@@ -202,6 +233,7 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
                 clockColorHex = clockLong,
                 positionY = 0.26f,
             ),
+            backgroundAssetPath = backgroundAssetPath,
         ),
         objects = customObjects,
     )
@@ -248,12 +280,26 @@ fun WallpapersScreen(
 
     val carouselPreviews = remember {
         LiquidGlassWallpaperEngine.presets.associateWith { preset ->
-            LiquidGlassWallpaperEngine.renderWallpaper(
-                preset = preset,
-                width = 360,
-                height = 780,
-                includeRefractedGlassTile = true,
-            )
+            if (preset.backgroundAssetPath.isNotEmpty()) {
+                runCatching {
+                    context.assets.open(preset.backgroundAssetPath).use { stream ->
+                        val opts = android.graphics.BitmapFactory.Options().apply { inSampleSize = 2 }
+                        android.graphics.BitmapFactory.decodeStream(stream, null, opts)
+                    }
+                }.getOrNull() ?: LiquidGlassWallpaperEngine.renderWallpaper(
+                    preset = preset,
+                    width = 360,
+                    height = 780,
+                    includeRefractedGlassTile = true,
+                )
+            } else {
+                LiquidGlassWallpaperEngine.renderWallpaper(
+                    preset = preset,
+                    width = 360,
+                    height = 780,
+                    includeRefractedGlassTile = true,
+                )
+            }
         }
     }
 
@@ -629,7 +675,29 @@ fun WallpapersScreen(
                                 },
                             ) { Text("Set on Home / Lock Screen (Live)", color = Color.Black) }
                         } else {
-                            Text("Where do you want to add this photo?", style = MaterialTheme.typography.headlineSmall)
+                            Text("Your Photo Selected", style = MaterialTheme.typography.headlineSmall)
+
+                            Button(
+                                modifier = Modifier.fillMaxWidth(),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = StudioColors.SolarGold,
+                                    contentColor = Color.Black,
+                                ),
+                                onClick = {
+                                    val basePreset = LiquidGlassWallpaperEngine.presets.first()
+                                    val photoComp = basePreset.toLiveComposition().copy(
+                                        scene = basePreset.toLiveComposition().scene.copy(
+                                            id = "user-photo-${System.currentTimeMillis() / 1000}",
+                                            name = "My Custom Photo",
+                                            backgroundAssetPath = selectedSystemUri.toString(),
+                                        ),
+                                    )
+                                    selectedPreset = basePreset
+                                    customComposition = photoComp
+                                    selectedSystemUri = null
+                                    applyStep = ApplyStep.Idle
+                                },
+                            ) { Text("Customize with Live Clock & 3D Glass", color = Color.Black) }
 
                             fun runStaticApply(label: String, flags: Int) {
                                 scope.launch {
@@ -787,7 +855,7 @@ private fun InteractiveWallpaperCustomizerDialog(
                     factory = { ctx ->
                         GLSurfaceView(ctx).apply {
                             setEGLContextClientVersion(2)
-                            val shaderRenderer = VyoraSceneShaderRenderer()
+                            val shaderRenderer = VyoraSceneShaderRenderer(ctx)
                             val startNs = System.nanoTime()
                             var surfW = 1
                             var surfH = 1

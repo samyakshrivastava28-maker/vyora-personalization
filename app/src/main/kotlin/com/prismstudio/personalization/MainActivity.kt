@@ -126,6 +126,7 @@ private fun PrismStudioShell(
                 composable(TopLevelDestination.WIDGETS.route) {
                     WidgetsScreen(
                         weatherRepository = container.weatherRepository,
+                        publicFeedClient = container.publicFeedClient,
                         widgetRepository = container.widgetInstanceRepository,
                         studioProjectRepository = container.studioProjectRepository,
                     )

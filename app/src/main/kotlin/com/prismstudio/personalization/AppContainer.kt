@@ -7,6 +7,7 @@ import com.prismstudio.personalization.core.data.UserPreferencesRepository
 import com.prismstudio.personalization.core.data.WidgetInstanceRepository
 import com.prismstudio.personalization.core.database.AppDatabase
 import com.prismstudio.personalization.core.network.OpenMeteoClient
+import com.prismstudio.personalization.core.network.PublicFeedClient
 import com.prismstudio.personalization.core.network.WeatherRepository
 
 class AppContainer(context: Context) {
@@ -22,4 +23,5 @@ class AppContainer(context: Context) {
     val weatherRepository: WeatherRepository by lazy {
         WeatherRepository(OpenMeteoClient(), database.weatherCacheDao())
     }
+    val publicFeedClient: PublicFeedClient by lazy { PublicFeedClient() }
 }

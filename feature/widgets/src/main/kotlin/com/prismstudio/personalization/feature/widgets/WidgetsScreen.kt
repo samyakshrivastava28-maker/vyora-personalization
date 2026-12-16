@@ -57,6 +57,8 @@ import com.prismstudio.personalization.core.model.WeatherSnapshot
 import com.prismstudio.personalization.core.model.WidgetConfig
 import com.prismstudio.personalization.core.model.WidgetSurfaceStyle
 import com.prismstudio.personalization.core.model.WidgetType
+import com.prismstudio.personalization.core.network.PublicFeedClient
+import com.prismstudio.personalization.core.network.PublicWidgetFeeds
 import com.prismstudio.personalization.core.network.WeatherRepository
 import com.prismstudio.personalization.engine.widget.BatteryStateReader
 import com.prismstudio.personalization.engine.widget.WidgetBitmapRenderer
@@ -67,6 +69,7 @@ import kotlinx.coroutines.launch
 fun WidgetsScreen(
     initialConfig: WidgetConfig = WidgetConfig(appWidgetId = 0, widgetType = WidgetType.CLOCK_DIGITAL.name),
     weatherRepository: WeatherRepository? = null,
+    publicFeedClient: PublicFeedClient? = null,
     widgetRepository: WidgetInstanceRepository? = null,
     studioProjectRepository: StudioProjectRepository? = null,
     onApplyConfiguredWidget: ((WidgetConfig) -> Unit)? = null,
@@ -83,20 +86,24 @@ fun WidgetsScreen(
         mutableStateOf(initialConfig.cityQuery.ifBlank { "New Delhi" })
     }
     var weatherSnapshot by remember { mutableStateOf<WeatherSnapshot?>(null) }
+    var publicFeeds by remember { mutableStateOf(PublicWidgetFeeds()) }
 
     val batteryState = remember { BatteryStateReader.read(context) }
 
     LaunchedEffect(config.resolvedWidgetType(), config.latitude, config.longitude) {
-        if (config.resolvedWidgetType() == WidgetType.WEATHER && weatherRepository != null) {
+        val type = config.resolvedWidgetType()
+        if (type == WidgetType.WEATHER && weatherRepository != null) {
             weatherSnapshot = weatherRepository.getWeather(
                 latitude = config.latitude ?: 28.6139,
                 longitude = config.longitude ?: 77.2090,
                 cityName = config.cityQuery.ifBlank { "New Delhi" },
             )
+        } else if ((type == WidgetType.CRYPTO_TICKER || type == WidgetType.DAILY_QUOTE) && publicFeedClient != null) {
+            publicFeeds = publicFeedClient.getFeeds()
         }
     }
 
-    val previewBitmap = remember(config, batteryState, weatherSnapshot) {
+    val previewBitmap = remember(config, batteryState, weatherSnapshot, publicFeeds) {
         val isSquare = config.resolvedWidgetType() == WidgetType.BATTERY ||
             config.resolvedWidgetType() == WidgetType.CLOCK_ANALOG
         val wPx = if (isSquare) 440 else 760
@@ -108,11 +115,14 @@ fun WidgetsScreen(
             includeDynamicContent = true,
             batteryState = batteryState,
             weather = weatherSnapshot,
+            cryptoItems = publicFeeds.cryptoItems.map { Triple(it.symbol, it.priceUsd, it.change24h) },
+            dailyQuote = publicFeeds.dailyQuote,
         )
     }
 
     fun providerClassFor(type: WidgetType): String = when (type) {
-        WidgetType.CLOCK_DIGITAL -> "com.prismstudio.personalization.widget.VyoraGlassClockWidgetProvider"
+        WidgetType.CLOCK_DIGITAL, WidgetType.CRYPTO_TICKER, WidgetType.DAILY_QUOTE ->
+            "com.prismstudio.personalization.widget.VyoraGlassClockWidgetProvider"
         WidgetType.CLOCK_ANALOG -> "com.prismstudio.personalization.widget.VyoraAnalogClockWidgetProvider"
         WidgetType.BATTERY -> "com.prismstudio.personalization.widget.VyoraBatteryStatusWidgetProvider"
         WidgetType.CALENDAR -> "com.prismstudio.personalization.widget.VyoraCalendarWidgetProvider"

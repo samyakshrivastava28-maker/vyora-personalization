@@ -55,6 +55,8 @@ enum class WidgetType {
     BATTERY,
     CALENDAR,
     WEATHER,
+    CRYPTO_TICKER,
+    DAILY_QUOTE,
     ;
 
     companion object {
@@ -66,6 +68,8 @@ enum class WidgetType {
                 "BATTERY" -> BATTERY
                 "CALENDAR" -> CALENDAR
                 "WEATHER" -> WEATHER
+                "CRYPTO_TICKER", "CRYPTO" -> CRYPTO_TICKER
+                "DAILY_QUOTE", "QUOTE" -> DAILY_QUOTE
                 else -> entries.firstOrNull { it.name == normalized } ?: fallback
             }
         }
@@ -173,6 +177,7 @@ data class SceneConfig(
     val particleDensity: Float = 1.0f,
     val clockOverlay: ClockOverlayConfig = ClockOverlayConfig(),
     val depthConfig: DepthCompositionConfig? = null,
+    val backgroundAssetPath: String = "",
 )
 
 @Serializable

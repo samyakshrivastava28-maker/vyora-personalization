@@ -56,6 +56,8 @@ object WidgetBitmapRenderer {
         includeDynamicContent: Boolean = true,
         batteryState: BatteryWidgetState = BatteryWidgetState(),
         weather: WeatherSnapshot? = null,
+        cryptoItems: List<Triple<String, Double, Double>> = emptyList(),
+        dailyQuote: String = "Design with light, build with precision.",
         nowMillis: Long = System.currentTimeMillis(),
     ): Bitmap {
         val w = widthPx.coerceIn(160, 960)
@@ -75,6 +77,8 @@ object WidgetBitmapRenderer {
             WidgetType.BATTERY -> drawBatteryWidget(canvas, config, w.toFloat(), h.toFloat(), batteryState)
             WidgetType.CALENDAR -> drawCalendarWidget(canvas, config, w.toFloat(), h.toFloat(), nowMillis)
             WidgetType.WEATHER -> drawWeatherWidget(canvas, config, w.toFloat(), h.toFloat(), weather)
+            WidgetType.CRYPTO_TICKER -> drawCryptoWidget(canvas, config, w.toFloat(), h.toFloat(), cryptoItems)
+            WidgetType.DAILY_QUOTE -> drawQuoteWidget(canvas, config, w.toFloat(), h.toFloat(), dailyQuote)
         }
         return bitmap
     }
@@ -553,5 +557,96 @@ object WidgetBitmapRenderer {
             textSize = (h * 0.065f).coerceIn(10f, 18f)
         }
         canvas.drawText(weather?.attribution ?: "Weather data by Open-Meteo.com", pad, h - pad * 0.65f, attrPaint)
+    }
+
+    private fun drawCryptoWidget(
+        canvas: Canvas,
+        config: WidgetConfig,
+        w: Float,
+        h: Float,
+        items: List<Triple<String, Double, Double>>,
+    ) {
+        val pad = w * 0.08f
+        val rows = items.ifEmpty {
+            listOf(
+                Triple("BTC", 94250.0, 2.4),
+                Triple("ETH", 3420.0, 1.8),
+                Triple("SOL", 198.5, 4.1),
+            )
+        }.take(3)
+
+        val titlePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.accentColorHex.toInt()
+            textSize = (h * 0.10f).coerceIn(14f, 26f)
+            typeface = resolveTypeface(config)
+            letterSpacing = 0.10f
+        }
+        canvas.drawText("LIVE MARKETS • COINGECKO", pad, h * 0.22f, titlePaint)
+
+        val symPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.14f * config.typographyScale).coerceIn(18f, 38f)
+            typeface = resolveTypeface(config)
+        }
+        val pricePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.13f * config.typographyScale).coerceIn(16f, 34f)
+            textAlign = Paint.Align.RIGHT
+            typeface = resolveTypeface(config)
+        }
+        val chgPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            textSize = (h * 0.10f).coerceIn(12f, 26f)
+            textAlign = Paint.Align.RIGHT
+        }
+
+        rows.forEachIndexed { idx, (sym, price, chg) ->
+            val y = h * (0.44f + idx * 0.22f)
+            canvas.drawText(sym, pad, y, symPaint)
+            val formatted = if (price >= 1000) "$${"%,.0f".format(price)}" else "$${"%.2f".format(price)}"
+            canvas.drawText(formatted, w - pad - w * 0.22f, y, pricePaint)
+            chgPaint.color = if (chg >= 0) Color.rgb(52, 211, 153) else Color.rgb(248, 113, 113)
+            val sign = if (chg >= 0) "+" else ""
+            canvas.drawText("$sign${"%.1f".format(chg)}%", w - pad, y, chgPaint)
+        }
+    }
+
+    private fun drawQuoteWidget(
+        canvas: Canvas,
+        config: WidgetConfig,
+        w: Float,
+        h: Float,
+        quote: String,
+    ) {
+        val pad = w * 0.09f
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.accentColorHex.toInt()
+            textSize = (h * 0.095f).coerceIn(13f, 24f)
+            typeface = resolveTypeface(config)
+            letterSpacing = 0.12f
+        }
+        canvas.drawText("DAILY FOCUS", pad, h * 0.22f, headerPaint)
+
+        val quotePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.135f * config.typographyScale).coerceIn(16f, 34f)
+            typeface = resolveTypeface(config)
+        }
+        val maxW = w - pad * 2f
+        val words = quote.split(" ")
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val cand = if (current.isEmpty()) word else "$current $word"
+            if (quotePaint.measureText(cand) <= maxW) {
+                current = cand
+            } else {
+                if (current.isNotEmpty()) lines += current
+                current = word
+            }
+        }
+        if (current.isNotEmpty()) lines += current
+        lines.take(3).forEachIndexed { idx, line ->
+            canvas.drawText(line, pad, h * (0.44f + idx * 0.18f), quotePaint)
+        }
     }
 }
