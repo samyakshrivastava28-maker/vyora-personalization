@@ -120,7 +120,9 @@ private fun PrismStudioShell(
                 composable(TopLevelDestination.DISCOVER.route) {
                     DiscoverScreen(permissionsSlot = { PermissionsBannerCard() })
                 }
-                composable(TopLevelDestination.WALLPAPERS.route) { WallpapersScreen() }
+                composable(TopLevelDestination.WALLPAPERS.route) {
+                    WallpapersScreen(studioProjectRepository = container.studioProjectRepository)
+                }
                 composable(TopLevelDestination.WIDGETS.route) {
                     WidgetsScreen(
                         weatherRepository = container.weatherRepository,

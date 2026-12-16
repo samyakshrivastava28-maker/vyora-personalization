@@ -24,6 +24,8 @@ dependencies {
     implementation(project(":core:designsystem"))
     implementation(project(":core:model"))
     implementation(project(":core:common"))
+    implementation(project(":core:data"))
+    implementation(project(":engine:wallpaper"))
     implementation(libs.androidx.activity.compose)
     implementation(libs.coil.compose)
     implementation(platform(libs.androidx.compose.bom))

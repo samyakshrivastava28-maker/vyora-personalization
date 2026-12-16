@@ -163,7 +163,7 @@ class VyoraSceneShaderRenderer {
             else -> "hh:mm"
         }
         val timeText = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
-        val key = "$timeText|${clock.clockStyle}|${clock.showDate}|${clock.clockColorHex}"
+        val key = "$timeText|${clock.clockStyle}|${clock.showDate}|${clock.dateFormat}|${clock.fontFamily}|${clock.clockColorHex}"
         if (key == lastClockKey) return
         lastClockKey = key
 
@@ -301,7 +301,9 @@ class VyoraSceneShaderRenderer {
                 }
 
                 if (uClockEnabled == 1) {
-                    vec2 halfClk = vec2(0.36 * uClockScale, 0.12 * uClockScale);
+                    float aspect = uRes.x / max(uRes.y, 1.0);
+                    float halfW = 0.40 * uClockScale;
+                    vec2 halfClk = vec2(halfW, halfW * 0.5 * aspect);
                     vec2 clkCenter = vec2(uClockPos.x, 1.0 - uClockPos.y);
                     vec2 cUv = (uv - (clkCenter - halfClk)) / (halfClk * 2.0);
                     if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
