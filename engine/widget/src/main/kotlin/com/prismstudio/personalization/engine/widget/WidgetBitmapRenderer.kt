@@ -5,9 +5,13 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
 import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PorterDuff
+import android.graphics.PorterDuffXfermode
 import android.graphics.RadialGradient
 import android.graphics.RectF
 import android.graphics.Shader
+import android.graphics.SweepGradient
 import android.graphics.Typeface
 import com.prismstudio.personalization.core.model.BatteryWidgetState
 import com.prismstudio.personalization.core.model.LiquidGlassLook
@@ -147,53 +151,103 @@ object WidgetBitmapRenderer {
             }
 
             WidgetSurfaceStyle.LIQUID_GLASS -> {
+                val saveCount = canvas.save()
+                val clipPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
+                canvas.clipPath(clipPath)
+
+                // 1. Translucent optical glass core (respects backdropOpacity without opaque CSS-box look)
+                val coreAlpha = (alpha * 0.52f).toInt().coerceIn(28, 195)
                 val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = LinearGradient(
                         0f, 0f, w, h,
                         intArrayOf(
-                            Color.argb((alpha * 0.90f).toInt(), Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)),
-                            Color.argb((alpha * 0.78f).toInt(), 20, 28, 46),
-                            Color.argb((alpha * 0.94f).toInt(), 8, 12, 22),
+                            Color.argb((coreAlpha * 1.15f).toInt().coerceAtMost(230), 220, 235, 255),
+                            Color.argb(coreAlpha, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)),
+                            Color.argb((coreAlpha * 0.90f).toInt(), 18, 28, 48),
                         ),
-                        null,
+                        floatArrayOf(0f, 0.48f, 1f),
                         Shader.TileMode.CLAMP,
                     )
                 }
                 canvas.drawRoundRect(rect, radius, radius, base)
 
-                val glowIntensity = (config.blurIntensity.coerceIn(0f, 1f) * 85).toInt()
-                val cyanGlow = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    shader = RadialGradient(
-                        w * 0.22f, h * 0.18f, maxOf(w, h) * 0.65f,
-                        Color.argb(glowIntensity, Color.red(accent), Color.green(accent), Color.blue(accent)),
-                        Color.TRANSPARENT,
-                        Shader.TileMode.CLAMP,
-                    )
-                }
-                canvas.drawRoundRect(rect, radius, radius, cyanGlow)
-
-                val sheen = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                // 2. Diagonal internal light-scattering band (refraction across curved glass thickness)
+                val scatterStrength = (0.35f + config.blurIntensity.coerceIn(0f, 1f) * 0.65f)
+                val scatterBand = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
                     shader = LinearGradient(
-                        0f, 0f, 0f, h * 0.45f,
-                        Color.argb(52, 255, 255, 255),
-                        Color.TRANSPARENT,
+                        0f, h * 0.10f, w * 0.85f, h * 0.90f,
+                        intArrayOf(
+                            Color.TRANSPARENT,
+                            Color.argb((68 * scatterStrength).toInt().coerceAtMost(140), 255, 255, 255),
+                            Color.argb((54 * scatterStrength).toInt().coerceAtMost(120), Color.red(accent), Color.green(accent), Color.blue(accent)),
+                            Color.TRANSPARENT,
+                        ),
+                        floatArrayOf(0.05f, 0.36f, 0.58f, 0.92f),
                         Shader.TileMode.CLAMP,
                     )
                 }
-                canvas.drawRoundRect(rect, radius, radius, sheen)
+                canvas.drawRoundRect(rect, radius, radius, scatterBand)
 
+                // 3. Multi-lobe volumetric caustic focus (top-left entry + bottom-right exit scatter)
+                val glowAlpha = (95 * scatterStrength).toInt().coerceAtMost(160)
+                val entryScatter = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+                    shader = RadialGradient(
+                        w * 0.18f, h * 0.16f, maxOf(w, h) * 0.55f,
+                        intArrayOf(
+                            Color.argb(glowAlpha, 255, 255, 255),
+                            Color.argb((glowAlpha * 0.65f).toInt(), Color.red(accent), Color.green(accent), Color.blue(accent)),
+                            Color.TRANSPARENT,
+                        ),
+                        floatArrayOf(0f, 0.42f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRoundRect(rect, radius, radius, entryScatter)
+
+                val exitCaustic = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    xfermode = PorterDuffXfermode(PorterDuff.Mode.SCREEN)
+                    shader = RadialGradient(
+                        w * 0.82f, h * 0.84f, maxOf(w, h) * 0.48f,
+                        intArrayOf(
+                            Color.argb((glowAlpha * 0.80f).toInt(), Color.red(primary), Color.green(primary), Color.blue(primary)),
+                            Color.argb((glowAlpha * 0.40f).toInt(), 168, 85, 247),
+                            Color.TRANSPARENT,
+                        ),
+                        floatArrayOf(0f, 0.5f, 1f),
+                        Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRoundRect(rect, radius, radius, exitCaustic)
+
+                // 4. Recessed inner bevel shadow for physical 3D glass thickness
+                val innerBevelRect = RectF(rect.left + 3f, rect.top + 3f, rect.right - 3f, rect.bottom - 3f)
+                val innerBevel = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 5f
+                    color = Color.argb(46, 8, 12, 24)
+                }
+                canvas.drawRoundRect(innerBevelRect, (radius - 3f).coerceAtLeast(8f), (radius - 3f).coerceAtLeast(8f), innerBevel)
+
+                canvas.restoreToCount(saveCount)
+
+                // 5. Fresnel SweepGradient specular rim (catches light on top-left & bottom-right corners)
                 val rimStroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     style = Paint.Style.STROKE
-                    strokeWidth = if (config.stylePreset == LiquidGlassLook.PRISM) 4f else 3f
-                    shader = LinearGradient(
-                        0f, 0f, w, h,
+                    strokeWidth = if (config.stylePreset == LiquidGlassLook.PRISM) 4.2f else 3.2f
+                    shader = SweepGradient(
+                        w * 0.5f, h * 0.5f,
                         intArrayOf(
-                            Color.argb(190, Color.red(accent), Color.green(accent), Color.blue(accent)),
-                            Color.argb(160, 255, 255, 255),
-                            Color.argb(180, 168, 85, 247),
+                            Color.argb(210, 255, 255, 255),
+                            Color.argb(145, Color.red(accent), Color.green(accent), Color.blue(accent)),
+                            Color.argb(45, 255, 255, 255),
+                            Color.argb(220, 255, 255, 255),
+                            Color.argb(165, 168, 85, 247),
+                            Color.argb(55, 255, 255, 255),
+                            Color.argb(210, 255, 255, 255),
                         ),
                         null,
-                        Shader.TileMode.CLAMP,
                     )
                 }
                 canvas.drawRoundRect(rect, radius, radius, rimStroke)

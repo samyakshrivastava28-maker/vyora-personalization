@@ -46,6 +46,7 @@ import androidx.compose.material3.Tab
 import androidx.compose.material3.TabRow
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -80,8 +81,11 @@ import com.prismstudio.personalization.core.model.GlassObjectConfig
 import com.prismstudio.personalization.core.model.GlassShapeType
 import com.prismstudio.personalization.core.model.LiquidGlassLook
 import com.prismstudio.personalization.core.model.LiveCompositionConfig
+import com.prismstudio.personalization.core.model.MotionAxis
+import com.prismstudio.personalization.core.model.MotionProfile
 import com.prismstudio.personalization.core.model.SceneConfig
 import com.prismstudio.personalization.core.model.SceneType
+import com.prismstudio.personalization.engine.wallpaper.RotationVectorMotionController
 import com.prismstudio.personalization.engine.wallpaper.VyoraSceneShaderRenderer
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
@@ -528,7 +532,24 @@ private fun InteractiveWallpaperCustomizerDialog(
 ) {
     var showControls by remember { mutableStateOf(true) }
     var activeTab by remember { mutableIntStateOf(0) }
+    var touchX by remember { mutableFloatStateOf(0.5f) }
+    var touchY by remember { mutableFloatStateOf(0.5f) }
     val latestComposition by androidx.compose.runtime.rememberUpdatedState(composition)
+    val latestTouchX by androidx.compose.runtime.rememberUpdatedState(touchX)
+    val latestTouchY by androidx.compose.runtime.rememberUpdatedState(touchY)
+    val context = LocalContext.current
+    val motionController = remember(enableGlPreview) {
+        if (enableGlPreview) RotationVectorMotionController(context) else null
+    }
+
+    DisposableEffect(motionController, composition.scene.gyroEnabled) {
+        if (motionController != null && composition.scene.gyroEnabled) {
+            motionController.start()
+        } else {
+            motionController?.stop()
+        }
+        onDispose { motionController?.stop() }
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -541,7 +562,17 @@ private fun InteractiveWallpaperCustomizerDialog(
         ) {
             if (enableGlPreview) {
                 AndroidView(
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .pointerInput(Unit) {
+                            detectDragGestures { change, _ ->
+                                if (latestComposition.scene.touchEnabled) {
+                                    change.consume()
+                                    touchX = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    touchY = 1f - (change.position.y / size.height.toFloat()).coerceIn(0f, 1f)
+                                }
+                            }
+                        },
                     factory = { ctx ->
                         GLSurfaceView(ctx).apply {
                             setEGLContextClientVersion(2)
@@ -562,16 +593,22 @@ private fun InteractiveWallpaperCustomizerDialog(
 
                                     override fun onDrawFrame(gl: GL10?) {
                                         val timeSec = (System.nanoTime() - startNs) / 1_000_000_000f
+                                        val comp = latestComposition
+                                        val axes = if (comp.scene.gyroEnabled && motionController != null) {
+                                            Triple(motionController.smoothX, motionController.smoothY, motionController.smoothZ)
+                                        } else {
+                                            Triple(0f, 0f, 0f)
+                                        }
                                         shaderRenderer.renderFrame(
                                             width = surfW,
                                             height = surfH,
                                             timeSec = timeSec,
-                                            composition = latestComposition,
-                                            axisX = 0f,
-                                            axisY = 0f,
-                                            axisZ = 0f,
-                                            touchX = 0.5f,
-                                            touchY = 0.5f,
+                                            composition = comp,
+                                            axisX = axes.first,
+                                            axisY = axes.second,
+                                            axisZ = axes.third,
+                                            touchX = latestTouchX,
+                                            touchY = latestTouchY,
                                         )
                                     }
                                 },
@@ -780,6 +817,50 @@ private fun InteractiveWallpaperCustomizerDialog(
                             }
 
                             1 -> {
+                                Text("3D Scene Style", style = MaterialTheme.typography.labelMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        SceneType.DEPTH_PARALLAX to "3D Depth",
+                                        SceneType.LIQUID_GLASS_ORBS to "Liquid Orbs",
+                                        SceneType.FLUID_RIBBONS to "Fluid Ribbons",
+                                        SceneType.WAVE_FIELD to "Wave Field",
+                                        SceneType.PARTICLE_NEBULA to "Nebula",
+                                    ).forEach { (sType, label) ->
+                                        FilterChip(
+                                            selected = scene.sceneType == sType,
+                                            onClick = {
+                                                onCompositionChange(
+                                                    composition.copy(scene = scene.copy(sceneType = sType)),
+                                                )
+                                            },
+                                            label = { Text(label) },
+                                        )
+                                    }
+                                }
+                                Text("3D Glass Shape", style = MaterialTheme.typography.labelMedium)
+                                val primaryShape = composition.objects.firstOrNull()?.shape ?: GlassShapeType.SPHERE
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        GlassShapeType.SPHERE,
+                                        GlassShapeType.RING_TORUS,
+                                        GlassShapeType.PRISM,
+                                        GlassShapeType.CRYSTAL,
+                                        GlassShapeType.LIQUID_BLOB,
+                                        GlassShapeType.CUBE,
+                                        GlassShapeType.CAPSULE,
+                                    ).forEach { shape ->
+                                        FilterChip(
+                                            selected = primaryShape == shape,
+                                            onClick = {
+                                                val updated = composition.objects.mapIndexed { idx, obj ->
+                                                    if (idx == 0) obj.copy(shape = shape) else obj
+                                                }
+                                                onCompositionChange(composition.copy(objects = updated))
+                                            },
+                                            label = { Text(shape.name.replace('_', ' ')) },
+                                        )
+                                    }
+                                }
                                 Text("Glass Material", style = MaterialTheme.typography.labelMedium)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     LiquidGlassLook.entries.forEach { look ->
@@ -796,7 +877,7 @@ private fun InteractiveWallpaperCustomizerDialog(
                                         )
                                     }
                                 }
-                                Text("Glass Intensity: ${(scene.glassIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                                Text("Light Scattering: ${(scene.glassIntensity * 100).toInt()}%", style = MaterialTheme.typography.labelMedium)
                                 Slider(
                                     value = scene.glassIntensity,
                                     onValueChange = {
@@ -835,6 +916,57 @@ private fun InteractiveWallpaperCustomizerDialog(
                             }
 
                             else -> {
+                                val currentProfile = composition.objects.firstOrNull()?.motionProfile ?: MotionProfile.SMOOTH
+                                Text("Motion Profile Addon", style = MaterialTheme.typography.labelMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        MotionProfile.SUBTLE,
+                                        MotionProfile.SMOOTH,
+                                        MotionProfile.RESPONSIVE,
+                                        MotionProfile.DYNAMIC,
+                                    ).forEach { profile ->
+                                        FilterChip(
+                                            selected = currentProfile == profile,
+                                            onClick = {
+                                                val updated = composition.objects.map { obj ->
+                                                    obj.copy(
+                                                        motionProfile = profile,
+                                                        motionBindings = obj.motionBindings.map { b ->
+                                                            b.copy(
+                                                                smoothing = profile.smoothing,
+                                                                sensitivity = profile.defaultSensitivity,
+                                                                deadZone = profile.deadZone,
+                                                            )
+                                                        },
+                                                    )
+                                                }
+                                                onCompositionChange(composition.copy(objects = updated))
+                                            },
+                                            label = { Text(profile.name) },
+                                        )
+                                    }
+                                }
+                                val currentDepthRange = composition.objects.firstOrNull()
+                                    ?.motionBindings?.firstOrNull { it.axis == MotionAxis.X }?.rangeMax ?: 0.25f
+                                Text("3D Depth Parallax: ${(currentDepthRange * 200).toInt()}%", style = MaterialTheme.typography.labelMedium)
+                                Slider(
+                                    value = currentDepthRange,
+                                    onValueChange = { r ->
+                                        val updated = composition.objects.map { obj ->
+                                            obj.copy(
+                                                motionBindings = obj.motionBindings.map { b ->
+                                                    if (b.axis == MotionAxis.X || b.axis == MotionAxis.Y) {
+                                                        b.copy(rangeMin = -r, rangeMax = r)
+                                                    } else {
+                                                        b
+                                                    }
+                                                },
+                                            )
+                                        }
+                                        onCompositionChange(composition.copy(objects = updated))
+                                    },
+                                    valueRange = 0.08f..0.48f,
+                                )
                                 Text("Animation Speed: ${"%.1f".format(scene.animationSpeed)}x", style = MaterialTheme.typography.labelMedium)
                                 Slider(
                                     value = scene.animationSpeed,

@@ -90,6 +90,8 @@ class VyoraSceneShaderRenderer {
         GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uTime"), timeSec * scene.animationSpeed)
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uSceneType"), scene.sceneType.ordinal)
         GLES20.glUniform2f(GLES20.glGetUniformLocation(program, "uTouch"), touchX, touchY)
+        GLES20.glUniform3f(GLES20.glGetUniformLocation(program, "uTilt"), axisX, axisY, axisZ)
+        GLES20.glUniform1f(GLES20.glGetUniformLocation(program, "uGlassIntensity"), scene.glassIntensity)
 
         setColorUniform("uPrimaryCol", scene.primaryColorHex)
         setColorUniform("uSecondaryCol", scene.secondaryColorHex)
@@ -236,6 +238,8 @@ class VyoraSceneShaderRenderer {
             uniform float uTime;
             uniform int uSceneType;
             uniform vec2 uTouch;
+            uniform vec3 uTilt;
+            uniform float uGlassIntensity;
             uniform vec3 uPrimaryCol;
             uniform vec3 uSecondaryCol;
             uniform vec3 uBgCol;
@@ -279,32 +283,46 @@ class VyoraSceneShaderRenderer {
             }
 
             vec3 sampleBackground(vec2 uv) {
-                vec2 p = (uv - 0.5) * vec2(uRes.x / max(uRes.y, 1.0), 1.0);
+                float aspect = uRes.x / max(uRes.y, 1.0);
+                vec2 tiltShift = uTilt.xy * 0.08;
+                vec2 pFar = (uv - 0.5 - tiltShift * 0.35) * vec2(aspect, 1.0);
+                vec2 pMid = (uv - 0.5 - tiltShift * 0.75) * vec2(aspect, 1.0);
                 float t = uTime * 0.4;
-                vec3 col = uBgCol;
+                vec3 col = uBgCol + vec3(0.02, 0.03, 0.05) * (1.0 - uv.y);
 
                 if (uSceneType == 1) { // FLUID_RIBBONS
-                    float r1 = exp(-abs(p.y - 0.18 * sin(p.x * 4.0 + t)) * 12.0);
-                    float r2 = exp(-abs(p.y + 0.22 * cos(p.x * 3.2 - t * 0.8)) * 10.0);
-                    col += uPrimaryCol * r1 * 0.65 + uSecondaryCol * r2 * 0.60;
+                    float r1 = exp(-abs(pMid.y - 0.18 * sin(pMid.x * 4.0 + t)) * 12.0);
+                    float r2 = exp(-abs(pFar.y + 0.22 * cos(pFar.x * 3.2 - t * 0.8)) * 10.0);
+                    col += uPrimaryCol * r1 * 0.72 + uSecondaryCol * r2 * 0.65;
                 } else if (uSceneType == 2) { // WAVE_FIELD
-                    float w = 0.5 + 0.5 * sin(length(p - (uTouch - 0.5)) * 18.0 - t * 3.0);
-                    col += mix(uPrimaryCol, uSecondaryCol, w) * 0.32;
+                    float w = 0.5 + 0.5 * sin(length(pMid - (uTouch - 0.5)) * 18.0 - t * 3.0);
+                    col += mix(uPrimaryCol, uSecondaryCol, w) * 0.38;
                 } else if (uSceneType == 3) { // PARTICLE_NEBULA
-                    vec2 g = fract(p * 6.0 + vec2(t * 0.15, -t * 0.1)) - 0.5;
-                    float star = exp(-dot(g, g) * 32.0);
-                    col += uPrimaryCol * star * 0.55 + uSecondaryCol * 0.16;
-                } else { // LIQUID_GLASS_ORBS / FLUID_GRADIENT / DEPTH
-                    float o1 = exp(-dot(p - vec2(-0.18, 0.16), p - vec2(-0.18, 0.16)) * 3.2);
-                    float o2 = exp(-dot(p - vec2(0.22, -0.22), p - vec2(0.22, -0.22)) * 3.0);
-                    col += uPrimaryCol * (o1 * 0.52) + uSecondaryCol * (o2 * 0.50);
+                    vec2 g1 = fract(pFar * 5.0 + vec2(t * 0.10, -t * 0.08)) - 0.5;
+                    vec2 g2 = fract(pMid * 9.0 + vec2(-t * 0.16, t * 0.12)) - 0.5;
+                    float star1 = exp(-dot(g1, g1) * 28.0);
+                    float star2 = exp(-dot(g2, g2) * 42.0);
+                    col += uPrimaryCol * star1 * 0.55 + uSecondaryCol * star2 * 0.45;
+                } else if (uSceneType == 5) { // DEPTH_PARALLAX (3D stratified depth planes + volumetric horizon)
+                    float horizon = exp(-abs(pFar.y + 0.06) * 5.5);
+                    float ridgeFar = smoothstep(0.02, -0.02, pFar.y + 0.08 + 0.09 * sin(pFar.x * 3.8 + 0.6));
+                    float ridgeMid = smoothstep(0.018, -0.018, pMid.y + 0.22 + 0.07 * cos(pMid.x * 5.2 - 0.4));
+                    float causticBeam = exp(-abs(pMid.x * 0.8 + pMid.y * 0.6 - 0.08 * sin(t)) * 6.5);
+                    col += mix(uPrimaryCol, uSecondaryCol, 0.4) * horizon * 0.65;
+                    col = mix(col, uBgCol * 0.75 + uPrimaryCol * 0.18, ridgeFar * 0.75);
+                    col = mix(col, uBgCol * 0.45 + uSecondaryCol * 0.14, ridgeMid * 0.88);
+                    col += uPrimaryCol * causticBeam * 0.28;
+                } else { // LIQUID_GLASS_ORBS / FLUID_GRADIENT
+                    float o1 = exp(-dot(pFar - vec2(-0.18, 0.16), pFar - vec2(-0.18, 0.16)) * 2.8);
+                    float o2 = exp(-dot(pMid - vec2(0.22, -0.22), pMid - vec2(0.22, -0.22)) * 2.6);
+                    float o3 = exp(-dot(pMid - (uTouch - 0.5) * 0.6, pMid - (uTouch - 0.5) * 0.6) * 4.5);
+                    col += uPrimaryCol * (o1 * 0.58 + o3 * 0.24) + uSecondaryCol * (o2 * 0.54);
                 }
 
                 if (uClockEnabled == 1) {
-                    float aspect = uRes.x / max(uRes.y, 1.0);
                     float halfW = 0.40 * uClockScale;
                     vec2 halfClk = vec2(halfW, halfW * 0.5 * aspect);
-                    vec2 clkCenter = vec2(uClockPos.x, 1.0 - uClockPos.y);
+                    vec2 clkCenter = vec2(uClockPos.x - uTilt.x * 0.018, 1.0 - (uClockPos.y - uTilt.y * 0.018));
                     vec2 cUv = (uv - (clkCenter - halfClk)) / (halfClk * 2.0);
                     if (cUv.x >= 0.0 && cUv.x <= 1.0 && cUv.y >= 0.0 && cUv.y <= 1.0) {
                         vec4 clk = texture2D(uClockTex, vec2(cUv.x, 1.0 - cUv.y));
@@ -317,6 +335,8 @@ class VyoraSceneShaderRenderer {
             void main() {
                 float aspect = uRes.x / max(uRes.y, 1.0);
                 vec3 col = sampleBackground(vUv);
+                vec2 lightDir2 = normalize(vec2(-0.48 + uTilt.x * 0.45, 0.82 - uTilt.y * 0.45));
+                vec3 lightDir3 = normalize(vec3(lightDir2, 0.65));
 
                 for (int i = 0; i < 4; i++) {
                     if (i >= uObjCount) break;
@@ -325,26 +345,57 @@ class VyoraSceneShaderRenderer {
                     vec4 mt = uObjMat[i];
                     vec4 tn = uObjTint[i];
 
+                    // Soft 3D contact shadow cast behind the glass volume
+                    vec2 shadowRel = rot2((vUv - pr.xy + vec2(0.018, -0.026)) * vec2(aspect, 1.0), pr.w);
+                    float shadowSd = shapeSdf(shadowRel, st.xy * 1.04, int(st.z + 0.5), st.w, uTime);
+                    float shadow = smoothstep(0.06, -0.02, shadowSd) * 0.28 * mt.w;
+                    col *= (1.0 - shadow);
+
                     vec2 rel = rot2((vUv - pr.xy) * vec2(aspect, 1.0), pr.w);
                     float sd = shapeSdf(rel, st.xy, int(st.z + 0.5), st.w, uTime);
-                    if (sd < 0.006) {
+                    if (sd < 0.008) {
                         float edge = max(-sd, 0.0);
-                        float bevel = max(min(st.x, st.y) * 0.65, 0.02);
+                        float bevel = max(min(st.x, st.y) * 0.72, 0.02);
                         float t = clamp(1.0 - edge / bevel, 0.0, 1.0);
-                        float k = 0.065 * mt.x * pow(t, 3.2);
+                        float domeZ = sqrt(max(1.0 - t * t, 0.02));
                         vec2 aim = length(rel) > 0.001 ? normalize(rel) : vec2(0.0);
-                        float disp = mt.y * 0.09;
+                        vec3 normal3 = normalize(vec3(aim * t * 0.92, domeZ));
 
-                        float r = sampleBackground(vUv - aim * k * (1.0 + disp)).r;
-                        float g = sampleBackground(vUv - aim * k).g;
-                        float b = sampleBackground(vUv - aim * k * (1.0 - disp)).b;
-                        vec3 glass = mix(vec3(r, g, b), tn.rgb, 0.14);
+                        // Fresnel Schlick + real iOS Liquid Glass refraction & 5-tap light scattering
+                        float fresnel = pow(1.0 - max(normal3.z, 0.0), 3.2);
+                        float k = 0.085 * mt.x * uGlassIntensity * pow(t, 2.4);
+                        float disp = mt.y * 0.14 * uGlassIntensity;
+                        vec2 scatterStep = vec2(0.0055, 0.0055) * uGlassIntensity;
 
-                        float spec = max(dot(aim, normalize(vec2(-0.5, 0.8))), 0.0) * 0.35 * mt.z * pow(t, 1.8);
-                        float rim = smoothstep(0.015, 0.0, edge) * (0.45 + tn.w * 0.35);
-                        glass += vec3(spec) + tn.rgb * rim;
+                        vec3 refracted = vec3(
+                            sampleBackground(vUv - aim * k * (1.0 + disp)).r,
+                            sampleBackground(vUv - aim * k).g,
+                            sampleBackground(vUv - aim * k * (1.0 - disp)).b
+                        );
+                        vec3 scattered = (
+                            sampleBackground(vUv - aim * k + scatterStep) +
+                            sampleBackground(vUv - aim * k - scatterStep) +
+                            sampleBackground(vUv - aim * k + vec2(-scatterStep.x, scatterStep.y)) +
+                            sampleBackground(vUv - aim * k + vec2(scatterStep.x, -scatterStep.y))
+                        ) * 0.25;
 
-                        float cover = clamp(0.5 - sd / 0.006, 0.0, 1.0) * mt.w;
+                        vec3 glass = mix(refracted, scattered, 0.42);
+                        glass = mix(glass, tn.rgb, 0.10 + 0.08 * fresnel);
+
+                        // Internal caustic focus opposite the light source
+                        vec2 causticOffset = -lightDir2 * bevel * 0.45;
+                        float caustic = exp(-dot(rel - causticOffset, rel - causticOffset) / max(bevel * bevel * 0.22, 0.001));
+                        glass += mix(tn.rgb, vec3(1.0), 0.55) * caustic * 0.42 * uGlassIntensity;
+
+                        // Dual specular + thin-film iridescent Fresnel rim
+                        vec3 halfVec = normalize(lightDir3 + vec3(0.0, 0.0, 1.0));
+                        float specKey = pow(max(dot(normal3, halfVec), 0.0), 28.0) * 0.72 * mt.z;
+                        float specBounce = max(dot(aim, -lightDir2), 0.0) * 0.22 * mt.z * pow(t, 1.6);
+                        float rim = smoothstep(0.016, 0.0, edge) * (0.55 + fresnel * 0.45 + tn.w * 0.30);
+                        vec3 irid = mix(uPrimaryCol, uSecondaryCol, 0.5 + 0.5 * sin(t * 6.0 + uTilt.z * 2.0));
+                        glass += vec3(specKey + specBounce) + mix(tn.rgb, irid, 0.45) * rim;
+
+                        float cover = clamp(0.5 - sd / 0.008, 0.0, 1.0) * mt.w;
                         col = mix(col, clamp(glass, 0.0, 1.0), cover);
                     }
                 }

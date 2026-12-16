@@ -4,6 +4,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.prismstudio.personalization.core.designsystem.StudioTheme
 import org.junit.Rule
 import org.junit.Test
@@ -29,9 +30,10 @@ class WallpapersScreenTest {
         composeRule.onNodeWithText("Skyline Depth").performClick()
         composeRule.onNodeWithText("Live Clock Overlay").assertIsDisplayed()
         composeRule.onNodeWithText("Glass & Color").performClick()
-        composeRule.onNodeWithText("Glass Material").assertIsDisplayed()
+        composeRule.onNodeWithText("Glass Material").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Motion").performClick()
-        composeRule.onNodeWithText("Gyroscope 3D Tilt").assertIsDisplayed()
+        composeRule.onNodeWithText("Motion Profile Addon").performScrollTo().assertIsDisplayed()
+        composeRule.onNodeWithText("Gyroscope 3D Tilt").performScrollTo().assertIsDisplayed()
         composeRule.onNodeWithText("Save & Apply").assertIsDisplayed()
     }
 }
