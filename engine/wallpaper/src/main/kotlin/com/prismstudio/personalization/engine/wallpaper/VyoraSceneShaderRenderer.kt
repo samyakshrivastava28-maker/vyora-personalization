@@ -17,8 +17,11 @@ import java.nio.ByteBuffer
 import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import java.text.SimpleDateFormat
+import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import kotlin.math.cos
+import kotlin.math.sin
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -96,6 +99,14 @@ class VyoraSceneShaderRenderer {
         setColorUniform("uPrimaryCol", scene.primaryColorHex)
         setColorUniform("uSecondaryCol", scene.secondaryColorHex)
         setColorUniform("uBgCol", scene.backgroundColorHex)
+        GLES20.glUniform1f(
+            GLES20.glGetUniformLocation(program, "uPrimaryAlpha"),
+            Color.alpha(scene.primaryColorHex.toInt()) / 255f,
+        )
+        GLES20.glUniform1f(
+            GLES20.glGetUniformLocation(program, "uSecondaryAlpha"),
+            Color.alpha(scene.secondaryColorHex.toInt()) / 255f,
+        )
 
         val clock = scene.clockOverlay
         GLES20.glUniform1i(GLES20.glGetUniformLocation(program, "uClockEnabled"), if (clock.enabled) 1 else 0)
@@ -158,6 +169,7 @@ class VyoraSceneShaderRenderer {
 
     private fun updateClockTextureIfNeeded(clock: ClockOverlayConfig) {
         val now = Date()
+        val cal = Calendar.getInstance().apply { time = now }
         val pattern = when {
             clock.is24Hour && clock.showSeconds -> "HH:mm:ss"
             clock.is24Hour -> "HH:mm"
@@ -165,7 +177,9 @@ class VyoraSceneShaderRenderer {
             else -> "hh:mm"
         }
         val timeText = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
-        val key = "$timeText|${clock.clockStyle}|${clock.showDate}|${clock.dateFormat}|${clock.fontFamily}|${clock.clockColorHex}"
+        val isAnalog = clock.clockStyle.startsWith("ANALOG")
+        val secKey = if (isAnalog && clock.showSeconds) cal.get(Calendar.SECOND).toString() else ""
+        val key = "$timeText|$secKey|${clock.clockStyle}|${clock.showDate}|${clock.dateFormat}|${clock.fontFamily}|${clock.clockColorHex}"
         if (key == lastClockKey) return
         lastClockKey = key
 
@@ -173,31 +187,164 @@ class VyoraSceneShaderRenderer {
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
 
-        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = clock.clockColorHex.toInt()
-            textSize = 164f
-            textAlign = Paint.Align.CENTER
-            typeface = Typeface.create(
-                when (clock.fontFamily.uppercase(Locale.US)) {
-                    "SERIF" -> Typeface.SERIF
-                    "MONO" -> Typeface.MONOSPACE
-                    else -> Typeface.SANS_SERIF
-                },
-                Typeface.BOLD,
-            )
-            letterSpacing = -0.04f
-        }
-        canvas.drawText(timeText, 384f, 210f, timePaint)
+        val baseColor = clock.clockColorHex.toInt()
+        val cAlpha = Color.alpha(baseColor).coerceIn(20, 255)
+        val typefaceObj = Typeface.create(
+            when (clock.fontFamily.uppercase(Locale.US)) {
+                "SERIF" -> Typeface.SERIF
+                "MONO" -> Typeface.MONOSPACE
+                else -> Typeface.SANS_SERIF
+            },
+            if (clock.clockStyle == "DIGITAL_MINIMAL") Typeface.NORMAL else Typeface.BOLD,
+        )
 
-        if (clock.showDate) {
-            val dateText = SimpleDateFormat(clock.dateFormat, Locale.getDefault()).format(now).uppercase(Locale.getDefault())
-            val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.rgb(103, 232, 249)
-                textSize = 36f
-                textAlign = Paint.Align.CENTER
-                letterSpacing = 0.14f
+        if (isAnalog) {
+            val cx = 384f
+            val cy = if (clock.showDate) 165f else 192f
+            val radius = if (clock.showDate) 136f else 156f
+            val isGlassDial = clock.clockStyle == "ANALOG_GLASS"
+
+            val dialBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = if (isGlassDial) Color.argb((cAlpha * 0.22f).toInt(), 210, 230, 255)
+                else Color.argb((cAlpha * 0.35f).toInt(), 12, 16, 26)
             }
-            canvas.drawText(dateText, 384f, 286f, datePaint)
+            canvas.drawCircle(cx, cy, radius, dialBg)
+
+            val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                style = Paint.Style.STROKE
+                strokeWidth = if (isGlassDial) 5f else 4f
+                color = Color.argb(cAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+            }
+            canvas.drawCircle(cx, cy, radius, rimPaint)
+
+            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb((cAlpha * 0.7f).toInt(), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                strokeWidth = 3.5f
+                strokeCap = Paint.Cap.ROUND
+            }
+            for (i in 0 until 12) {
+                val angle = Math.toRadians(i * 30.0 - 90.0)
+                val inner = if (i % 3 == 0) radius * 0.78f else radius * 0.86f
+                canvas.drawLine(
+                    cx + (cos(angle) * inner).toFloat(),
+                    cy + (sin(angle) * inner).toFloat(),
+                    cx + (cos(angle) * (radius * 0.94f)).toFloat(),
+                    cy + (sin(angle) * (radius * 0.94f)).toFloat(),
+                    tickPaint,
+                )
+            }
+
+            val hr = cal.get(Calendar.HOUR)
+            val min = cal.get(Calendar.MINUTE)
+            val sec = cal.get(Calendar.SECOND)
+            val hrAngle = Math.toRadians(((hr + min / 60.0) * 30.0) - 90.0)
+            val minAngle = Math.toRadians(((min + sec / 60.0) * 6.0) - 90.0)
+
+            val hrPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = baseColor
+                strokeWidth = 9f
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(cx, cy, cx + (cos(hrAngle) * radius * 0.52f).toFloat(), cy + (sin(hrAngle) * radius * 0.52f).toFloat(), hrPaint)
+
+            val minPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = baseColor
+                strokeWidth = 6f
+                strokeCap = Paint.Cap.ROUND
+            }
+            canvas.drawLine(cx, cy, cx + (cos(minAngle) * radius * 0.76f).toFloat(), cy + (sin(minAngle) * radius * 0.76f).toFloat(), minPaint)
+
+            if (clock.showSeconds) {
+                val secAngle = Math.toRadians((sec * 6.0) - 90.0)
+                val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(cAlpha, 103, 232, 249)
+                    strokeWidth = 3f
+                    strokeCap = Paint.Cap.ROUND
+                }
+                canvas.drawLine(cx, cy, cx + (cos(secAngle) * radius * 0.84f).toFloat(), cy + (sin(secAngle) * radius * 0.84f).toFloat(), secPaint)
+            }
+            canvas.drawCircle(cx, cy, 7f, hrPaint)
+
+            if (clock.showDate) {
+                val dateText = SimpleDateFormat(clock.dateFormat, Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(cAlpha, 103, 232, 249)
+                    textSize = 32f
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.14f
+                    typeface = typefaceObj
+                }
+                canvas.drawText(dateText, 384f, 352f, datePaint)
+            }
+        } else {
+            if (clock.clockStyle == "DIGITAL_GLASS") {
+                val pillRect = android.graphics.RectF(68f, 38f, 700f, 346f)
+                val pillFill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    shader = android.graphics.LinearGradient(
+                        68f, 38f, 700f, 346f,
+                        intArrayOf(
+                            Color.argb((cAlpha * 0.28f).toInt(), 220, 238, 255),
+                            Color.argb((cAlpha * 0.14f).toInt(), 30, 45, 75),
+                        ),
+                        null,
+                        android.graphics.Shader.TileMode.CLAMP,
+                    )
+                }
+                canvas.drawRoundRect(pillRect, 48f, 48f, pillFill)
+                val pillRim = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    style = Paint.Style.STROKE
+                    strokeWidth = 3.5f
+                    color = Color.argb((cAlpha * 0.72f).toInt(), 255, 255, 255)
+                }
+                canvas.drawRoundRect(pillRect, 48f, 48f, pillRim)
+            }
+
+            val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = baseColor
+                textSize = if (clock.showSeconds) 132f else 164f
+                textAlign = Paint.Align.CENTER
+                typeface = typefaceObj
+                letterSpacing = if (clock.clockStyle == "DIGITAL_MINIMAL") 0.08f else -0.04f
+                when (clock.clockStyle) {
+                    "DIGITAL_OUTLINE" -> {
+                        style = Paint.Style.STROKE
+                        strokeWidth = 5.5f
+                    }
+                    "DIGITAL_GRADIENT" -> {
+                        shader = android.graphics.LinearGradient(
+                            140f, 80f, 628f, 240f,
+                            intArrayOf(
+                                baseColor,
+                                Color.argb(cAlpha, 103, 232, 249),
+                                Color.argb(cAlpha, 168, 85, 247),
+                            ),
+                            null,
+                            android.graphics.Shader.TileMode.CLAMP,
+                        )
+                    }
+                }
+            }
+            canvas.drawText(timeText, 384f, 210f, timePaint)
+
+            if (clock.clockStyle == "DIGITAL_MINIMAL") {
+                val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb((cAlpha * 0.45f).toInt(), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
+                    strokeWidth = 2.5f
+                }
+                canvas.drawLine(250f, 238f, 518f, 238f, rulePaint)
+            }
+
+            if (clock.showDate) {
+                val dateText = SimpleDateFormat(clock.dateFormat, Locale.getDefault()).format(now).uppercase(Locale.getDefault())
+                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb((cAlpha * 0.88f).toInt(), 103, 232, 249)
+                    textSize = 36f
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.14f
+                    typeface = typefaceObj
+                }
+                canvas.drawText(dateText, 384f, 292f, datePaint)
+            }
         }
 
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, clockTexId)
@@ -243,6 +390,8 @@ class VyoraSceneShaderRenderer {
             uniform vec3 uPrimaryCol;
             uniform vec3 uSecondaryCol;
             uniform vec3 uBgCol;
+            uniform float uPrimaryAlpha;
+            uniform float uSecondaryAlpha;
             uniform int uClockEnabled;
             uniform vec2 uClockPos;
             uniform float uClockScale;
@@ -290,33 +439,35 @@ class VyoraSceneShaderRenderer {
                 float t = uTime * 0.4;
                 vec3 col = uBgCol + vec3(0.02, 0.03, 0.05) * (1.0 - uv.y);
 
+                vec3 pCol = uPrimaryCol * uPrimaryAlpha;
+                vec3 sCol = uSecondaryCol * uSecondaryAlpha;
                 if (uSceneType == 1) { // FLUID_RIBBONS
                     float r1 = exp(-abs(pMid.y - 0.18 * sin(pMid.x * 4.0 + t)) * 12.0);
                     float r2 = exp(-abs(pFar.y + 0.22 * cos(pFar.x * 3.2 - t * 0.8)) * 10.0);
-                    col += uPrimaryCol * r1 * 0.72 + uSecondaryCol * r2 * 0.65;
+                    col += pCol * r1 * 0.72 + sCol * r2 * 0.65;
                 } else if (uSceneType == 2) { // WAVE_FIELD
                     float w = 0.5 + 0.5 * sin(length(pMid - (uTouch - 0.5)) * 18.0 - t * 3.0);
-                    col += mix(uPrimaryCol, uSecondaryCol, w) * 0.38;
+                    col += mix(pCol, sCol, w) * 0.38;
                 } else if (uSceneType == 3) { // PARTICLE_NEBULA
                     vec2 g1 = fract(pFar * 5.0 + vec2(t * 0.10, -t * 0.08)) - 0.5;
                     vec2 g2 = fract(pMid * 9.0 + vec2(-t * 0.16, t * 0.12)) - 0.5;
                     float star1 = exp(-dot(g1, g1) * 28.0);
                     float star2 = exp(-dot(g2, g2) * 42.0);
-                    col += uPrimaryCol * star1 * 0.55 + uSecondaryCol * star2 * 0.45;
+                    col += pCol * star1 * 0.55 + sCol * star2 * 0.45;
                 } else if (uSceneType == 5) { // DEPTH_PARALLAX (3D stratified depth planes + volumetric horizon)
                     float horizon = exp(-abs(pFar.y + 0.06) * 5.5);
                     float ridgeFar = smoothstep(0.02, -0.02, pFar.y + 0.08 + 0.09 * sin(pFar.x * 3.8 + 0.6));
                     float ridgeMid = smoothstep(0.018, -0.018, pMid.y + 0.22 + 0.07 * cos(pMid.x * 5.2 - 0.4));
                     float causticBeam = exp(-abs(pMid.x * 0.8 + pMid.y * 0.6 - 0.08 * sin(t)) * 6.5);
-                    col += mix(uPrimaryCol, uSecondaryCol, 0.4) * horizon * 0.65;
-                    col = mix(col, uBgCol * 0.75 + uPrimaryCol * 0.18, ridgeFar * 0.75);
-                    col = mix(col, uBgCol * 0.45 + uSecondaryCol * 0.14, ridgeMid * 0.88);
-                    col += uPrimaryCol * causticBeam * 0.28;
+                    col += mix(pCol, sCol, 0.4) * horizon * 0.65;
+                    col = mix(col, uBgCol * 0.75 + pCol * 0.18, ridgeFar * 0.75);
+                    col = mix(col, uBgCol * 0.45 + sCol * 0.14, ridgeMid * 0.88);
+                    col += pCol * causticBeam * 0.28;
                 } else { // LIQUID_GLASS_ORBS / FLUID_GRADIENT
                     float o1 = exp(-dot(pFar - vec2(-0.18, 0.16), pFar - vec2(-0.18, 0.16)) * 2.8);
                     float o2 = exp(-dot(pMid - vec2(0.22, -0.22), pMid - vec2(0.22, -0.22)) * 2.6);
                     float o3 = exp(-dot(pMid - (uTouch - 0.5) * 0.6, pMid - (uTouch - 0.5) * 0.6) * 4.5);
-                    col += uPrimaryCol * (o1 * 0.58 + o3 * 0.24) + uSecondaryCol * (o2 * 0.54);
+                    col += pCol * (o1 * 0.58 + o3 * 0.24) + sCol * (o2 * 0.54);
                 }
 
                 if (uClockEnabled == 1) {

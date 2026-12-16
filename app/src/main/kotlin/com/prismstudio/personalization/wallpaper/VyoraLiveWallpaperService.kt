@@ -63,7 +63,13 @@ class VyoraLiveWallpaperService : WallpaperService() {
                 app.container.studioProjectRepository.observeByType("LIVE_SCENE").collectLatest { list ->
                     val latest = list.firstOrNull() ?: return@collectLatest
                     runCatching {
-                        activeComposition = ConfigJson.decode<LiveCompositionConfig>(latest.configJson)
+                        val decoded = ConfigJson.decode<LiveCompositionConfig>(latest.configJson)
+                        activeComposition = decoded
+                        if (isVisible && decoded.scene.gyroEnabled && powerManager?.isPowerSaveMode != true) {
+                            motionController?.start()
+                        } else {
+                            motionController?.stop()
+                        }
                     }
                 }
             }
@@ -99,7 +105,7 @@ class VyoraLiveWallpaperService : WallpaperService() {
                 (event.actionMasked == MotionEvent.ACTION_DOWN || event.actionMasked == MotionEvent.ACTION_MOVE)
             ) {
                 touchX = (event.x / surfaceWidth.toFloat()).coerceIn(0.1f, 0.9f)
-                touchY = (event.y / surfaceHeight.toFloat()).coerceIn(0.1f, 0.9f)
+                touchY = 1f - (event.y / surfaceHeight.toFloat()).coerceIn(0.1f, 0.9f)
             }
             super.onTouchEvent(event)
         }

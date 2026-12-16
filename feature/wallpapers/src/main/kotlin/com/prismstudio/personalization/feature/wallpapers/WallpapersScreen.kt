@@ -48,6 +48,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -188,6 +189,15 @@ fun WallpapersScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
 
+    val savedLiveProjects by (studioProjectRepository?.observeByType("LIVE_SCENE")
+        ?.collectAsState(initial = emptyList())
+        ?: remember { mutableStateOf(emptyList()) })
+    val savedActiveComposition = remember(savedLiveProjects) {
+        savedLiveProjects.firstOrNull()?.let { entity ->
+            runCatching { ConfigJson.decode<LiveCompositionConfig>(entity.configJson) }.getOrNull()
+        }
+    }
+
     var selectedPreset by remember { mutableStateOf<LiquidGlassWallpaperPreset?>(null) }
     var customComposition by remember { mutableStateOf<LiveCompositionConfig?>(null) }
     var selectedSystemUri by remember { mutableStateOf<Uri?>(null) }
@@ -221,16 +231,18 @@ fun WallpapersScreen(
         LiquidGlassWallpaperEngine.presets.filter { it.category == WallpaperCategory.LIQUID_GLASS }
     }
 
+    suspend fun persistLiveCompositionSuspend(comp: LiveCompositionConfig) {
+        studioProjectRepository?.saveProject(
+            id = "live-active-wallpaper",
+            name = comp.scene.name,
+            projectType = "LIVE_SCENE",
+            configJson = ConfigJson.encode(comp),
+        )
+    }
+
     fun persistLiveComposition(comp: LiveCompositionConfig) {
         if (studioProjectRepository == null) return
-        scope.launch {
-            studioProjectRepository.saveProject(
-                id = "live-active-wallpaper",
-                name = comp.scene.name,
-                projectType = "LIVE_SCENE",
-                configJson = ConfigJson.encode(comp),
-            )
-        }
+        scope.launch { persistLiveCompositionSuspend(comp) }
     }
 
     LazyColumn(
@@ -249,9 +261,13 @@ fun WallpapersScreen(
                 Text("Collection", style = MaterialTheme.typography.displaySmall)
                 Button(
                     onClick = {
-                        val comp = customComposition ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
-                        persistLiveComposition(comp)
-                        LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                        val comp = customComposition
+                            ?: savedActiveComposition
+                            ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
+                        scope.launch {
+                            persistLiveCompositionSuspend(comp)
+                            LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                        }
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = StudioColors.SolarGold,
@@ -260,6 +276,44 @@ fun WallpapersScreen(
                     shape = RoundedCornerShape(999.dp),
                 ) {
                     Text("Live Clock", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                }
+            }
+        }
+
+        if (savedActiveComposition != null) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = StudioSpacing.md),
+                    look = savedActiveComposition.scene.glassMaterial.look,
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("Active Live Wallpaper", style = MaterialTheme.typography.labelMedium, color = StudioColors.SolarGold)
+                            Text(savedActiveComposition.scene.name, style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${savedActiveComposition.scene.sceneType.name.replace('_', ' ')} • ${savedActiveComposition.scene.clockOverlay.clockStyle.replace('_', ' ')}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = StudioColors.TextSecondary,
+                            )
+                        }
+                        Button(
+                            onClick = {
+                                selectedPreset = LiquidGlassWallpaperEngine.presets.first()
+                                customComposition = savedActiveComposition
+                                selectedSystemUri = null
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = StudioColors.SolarGold,
+                                contentColor = Color.Black,
+                            ),
+                        ) { Text("Customize", color = Color.Black) }
+                    }
                 }
             }
         }
@@ -403,12 +457,18 @@ fun WallpapersScreen(
                                 contentColor = Color.Black,
                             ),
                             onClick = {
-                                customComposition?.let(::persistLiveComposition)
-                                applyStep = ApplyStep.Idle
-                                selectedPreset = null
-                                LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                                val comp = customComposition
+                                    ?: savedActiveComposition
+                                    ?: selectedPreset?.toLiveComposition()
+                                    ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
+                                scope.launch {
+                                    persistLiveCompositionSuspend(comp)
+                                    applyStep = ApplyStep.Idle
+                                    selectedPreset = null
+                                    LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                                }
                             },
-                        ) { Text("Set Live Wallpaper (Working Clock + Glass)", color = Color.Black) }
+                        ) { Text("Apply Live Motion Wallpaper (Home & Lock)", color = Color.Black) }
 
                         Text(
                             "Or apply a static snapshot (clock does not tick on static images):",
@@ -760,6 +820,28 @@ private fun InteractiveWallpaperCustomizerDialog(
                                         },
                                     )
                                 }
+                                Text("Clock Design", style = MaterialTheme.typography.labelMedium)
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf(
+                                        "DIGITAL_BOLD" to "Bold",
+                                        "DIGITAL_GLASS" to "Liquid Glass",
+                                        "DIGITAL_OUTLINE" to "Outline",
+                                        "DIGITAL_GRADIENT" to "Gradient",
+                                        "DIGITAL_MINIMAL" to "Minimal",
+                                        "ANALOG_CLASSIC" to "Analog",
+                                        "ANALOG_GLASS" to "Analog Glass",
+                                    ).forEach { (styleId, label) ->
+                                        FilterChip(
+                                            selected = clock.clockStyle == styleId,
+                                            onClick = {
+                                                onCompositionChange(
+                                                    composition.copy(scene = scene.copy(clockOverlay = clock.copy(clockStyle = styleId))),
+                                                )
+                                            },
+                                            label = { Text(label) },
+                                        )
+                                    }
+                                }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     listOf("SANS", "SERIF", "MONO").forEach { fam ->
                                         FilterChip(
@@ -887,7 +969,7 @@ private fun InteractiveWallpaperCustomizerDialog(
                                     },
                                     valueRange = 0.3f..1.5f,
                                 )
-                                Text("Color Palette", style = MaterialTheme.typography.labelMedium)
+                                Text("Color Palette Presets", style = MaterialTheme.typography.labelMedium)
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     wallpaperPalettes.forEach { pal ->
                                         FilterChip(
@@ -913,6 +995,99 @@ private fun InteractiveWallpaperCustomizerDialog(
                                         )
                                     }
                                 }
+
+                                // Infinite HSV + Transparency Color Picker
+                                var colorTarget by remember { mutableIntStateOf(0) } // 0=Primary, 1=Secondary, 2=Glass Tint, 3=Clock
+                                val currentTargetHex = when (colorTarget) {
+                                    0 -> scene.primaryColorHex
+                                    1 -> scene.secondaryColorHex
+                                    2 -> composition.objects.firstOrNull()?.tintColorHex ?: scene.primaryColorHex
+                                    else -> clock.clockColorHex
+                                }
+                                val hsv = remember(currentTargetHex) {
+                                    FloatArray(3).also {
+                                        android.graphics.Color.colorToHSV(currentTargetHex.toInt(), it)
+                                    }
+                                }
+                                val alphaNorm = remember(currentTargetHex) {
+                                    android.graphics.Color.alpha(currentTargetHex.toInt()) / 255f
+                                }
+
+                                fun applyInfiniteColor(h: Float, s: Float, v: Float, a: Float) {
+                                    val rgb = android.graphics.Color.HSVToColor((a * 255).toInt().coerceIn(15, 255), floatArrayOf(h, s, v))
+                                    val hex = rgb.toLong() and 0xFFFFFFFFL
+                                    when (colorTarget) {
+                                        0 -> onCompositionChange(composition.copy(scene = scene.copy(primaryColorHex = hex)))
+                                        1 -> onCompositionChange(composition.copy(scene = scene.copy(secondaryColorHex = hex)))
+                                        2 -> onCompositionChange(
+                                            composition.copy(
+                                                objects = composition.objects.map { it.copy(tintColorHex = hex) },
+                                            ),
+                                        )
+                                        else -> onCompositionChange(
+                                            composition.copy(scene = scene.copy(clockOverlay = clock.copy(clockColorHex = hex))),
+                                        )
+                                    }
+                                }
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text("Infinite Color + Transparency", style = MaterialTheme.typography.labelMedium)
+                                    Box(
+                                        modifier = Modifier
+                                            .size(26.dp)
+                                            .clip(CircleShape)
+                                            .background(Color(currentTargetHex))
+                                            .border(1.5.dp, Color.White.copy(alpha = 0.7f), CircleShape),
+                                    )
+                                }
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    listOf("Primary", "Secondary", "Glass Tint", "Clock").forEachIndexed { idx, label ->
+                                        FilterChip(
+                                            selected = colorTarget == idx,
+                                            onClick = { colorTarget = idx },
+                                            label = { Text(label) },
+                                        )
+                                    }
+                                }
+                                Text("Hue: ${hsv[0].toInt()}°", style = MaterialTheme.typography.labelSmall)
+                                Slider(
+                                    value = hsv[0],
+                                    onValueChange = { applyInfiniteColor(it, hsv[1], hsv[2], alphaNorm) },
+                                    valueRange = 0f..360f,
+                                )
+                                Text("Saturation: ${(hsv[1] * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                Slider(
+                                    value = hsv[1],
+                                    onValueChange = { applyInfiniteColor(hsv[0], it, hsv[2], alphaNorm) },
+                                    valueRange = 0f..1f,
+                                )
+                                Text("Brightness: ${(hsv[2] * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                Slider(
+                                    value = hsv[2],
+                                    onValueChange = { applyInfiniteColor(hsv[0], hsv[1], it, alphaNorm) },
+                                    valueRange = 0.1f..1f,
+                                )
+                                Text("Color Transparency: ${(alphaNorm * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                Slider(
+                                    value = alphaNorm,
+                                    onValueChange = { applyInfiniteColor(hsv[0], hsv[1], hsv[2], it) },
+                                    valueRange = 0.1f..1f,
+                                )
+                                val objAlpha = composition.objects.firstOrNull()?.transparency ?: 0.85f
+                                Text("Glass Transparency: ${(objAlpha * 100).toInt()}%", style = MaterialTheme.typography.labelSmall)
+                                Slider(
+                                    value = objAlpha,
+                                    onValueChange = { t ->
+                                        onCompositionChange(
+                                            composition.copy(objects = composition.objects.map { it.copy(transparency = t) }),
+                                        )
+                                    },
+                                    valueRange = 0.15f..1f,
+                                )
                             }
 
                             else -> {
