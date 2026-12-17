@@ -159,17 +159,17 @@ object WidgetBitmapRenderer {
                 val clipPath = Path().apply { addRoundRect(rect, radius, radius, Path.Direction.CW) }
                 canvas.clipPath(clipPath)
 
-                // 1. Translucent optical glass core (respects backdropOpacity without opaque CSS-box look)
-                val coreAlpha = (alpha * 0.52f).toInt().coerceIn(28, 195)
+                // 1. Crystal-clear translucent optical glass core (minimal center haze, crisp specular edge)
+                val coreAlpha = (alpha * 0.24f).toInt().coerceIn(14, 110)
                 val base = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                     shader = LinearGradient(
                         0f, 0f, w, h,
                         intArrayOf(
-                            Color.argb((coreAlpha * 1.15f).toInt().coerceAtMost(230), 220, 235, 255),
-                            Color.argb(coreAlpha, Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)),
-                            Color.argb((coreAlpha * 0.90f).toInt(), 18, 28, 48),
+                            Color.argb((coreAlpha * 1.45f).toInt().coerceAtMost(150), 235, 245, 255),
+                            Color.argb((coreAlpha * 0.55f).toInt(), Color.red(bgColor), Color.green(bgColor), Color.blue(bgColor)),
+                            Color.argb((coreAlpha * 1.15f).toInt().coerceAtMost(135), 14, 22, 38),
                         ),
-                        floatArrayOf(0f, 0.48f, 1f),
+                        floatArrayOf(0f, 0.46f, 1f),
                         Shader.TileMode.CLAMP,
                     )
                 }

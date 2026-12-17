@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -130,92 +131,16 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
     val clockLong = clockColor.toLong() and 0xFFFFFFFFL
 
     val (sceneType, clockStyle, customObjects) = when (id) {
-        "ai-aurora-titanium" -> Triple(
-            SceneType.DEPTH_PARALLAX,
-            "DIGITAL_GLASS",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.SPHERE, posX = 0.76f, posY = 0.48f, widthScale = 0.75f, heightScale = 0.75f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.24f, posY = 0.62f, widthScale = 0.55f, heightScale = 0.55f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-            ),
-        )
-        "ai-obsidian-waves" -> Triple(
-            SceneType.DEPTH_PARALLAX,
-            "DIGITAL_OUTLINE",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.PRISM, posX = 0.28f, posY = 0.52f, widthScale = 0.72f, heightScale = 0.72f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.74f, posY = 0.64f, widthScale = 0.50f, heightScale = 0.50f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-            ),
-        )
-        "ai-cyber-prism" -> Triple(
-            SceneType.DEPTH_PARALLAX,
-            "DIGITAL_GRADIENT",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.50f, posY = 0.48f, widthScale = 0.85f, heightScale = 0.85f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
-        "ai-cyber-sentinel" -> Triple(
-            SceneType.DEPTH_PARALLAX,
-            "ANALOG_GLASS",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.BUBBLE, posX = 0.24f, posY = 0.46f, widthScale = 0.58f, heightScale = 0.58f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.58f, widthScale = 0.46f, heightScale = 0.46f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-            ),
-        )
-        "depth-skyline" -> Triple(
-            SceneType.DEPTH_PARALLAX,
-            "DIGITAL_OUTLINE",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.PRISM, posX = 0.50f, posY = 0.62f, widthScale = 1.25f, heightScale = 1.25f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.CAPSULE, posX = 0.24f, posY = 0.44f, widthScale = 0.72f, heightScale = 0.55f, rotationDeg = -22f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.38f, widthScale = 0.52f, heightScale = 0.52f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
-        "depth-neon-peak" -> Triple(
-            SceneType.WAVE_FIELD,
-            "DIGITAL_GRADIENT",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.CRYSTAL, posX = 0.50f, posY = 0.58f, widthScale = 1.30f, heightScale = 1.40f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.LIQUID_BLOB, posX = 0.74f, posY = 0.46f, widthScale = 0.85f, heightScale = 0.85f, distortion = 0.75f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.SPHERE, posX = 0.22f, posY = 0.72f, widthScale = 0.60f, heightScale = 0.60f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
-        "depth-solar-eclipse" -> Triple(
-            SceneType.PARTICLE_NEBULA,
-            "ANALOG_GLASS",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.50f, posY = 0.60f, widthScale = 1.35f, heightScale = 1.35f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.SPHERE, posX = 0.50f, posY = 0.60f, widthScale = 0.65f, heightScale = 0.65f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.22f, posY = 0.34f, widthScale = 0.48f, heightScale = 0.48f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
-        "glass-prism-obsidian" -> Triple(
-            SceneType.FLUID_RIBBONS,
-            "DIGITAL_GLASS",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.CUBE, posX = 0.46f, posY = 0.54f, widthScale = 1.15f, heightScale = 1.15f, rotationDeg = 18f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.PRISM, posX = 0.72f, posY = 0.68f, widthScale = 0.90f, heightScale = 0.90f, rotationDeg = -14f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.CURVED_PANEL, posX = 0.24f, posY = 0.40f, widthScale = 0.75f, heightScale = 0.55f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
-        "glass-dome-nebula" -> Triple(
-            SceneType.LIQUID_GLASS_ORBS,
-            "DIGITAL_MINIMAL",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.SPHERE, posX = 0.34f, posY = 0.52f, widthScale = 1.10f, heightScale = 1.10f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.LIQUID_BLOB, posX = 0.68f, posY = 0.62f, widthScale = 1.05f, heightScale = 1.05f, distortion = 0.9f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.70f, posY = 0.36f, widthScale = 0.55f, heightScale = 0.55f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-4", shape = GlassShapeType.CAPSULE, posX = 0.26f, posY = 0.74f, widthScale = 0.80f, heightScale = 0.50f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-            ),
-        )
-        else -> Triple(
-            SceneType.FLUID_GRADIENT,
-            "ANALOG_CLASSIC",
-            listOf(
-                GlassObjectConfig(id = "obj-1", shape = GlassShapeType.RING_TORUS, posX = 0.52f, posY = 0.62f, widthScale = 1.15f, heightScale = 1.15f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-                GlassObjectConfig(id = "obj-2", shape = GlassShapeType.CRYSTAL, posX = 0.26f, posY = 0.48f, widthScale = 0.78f, heightScale = 0.92f, tintColorHex = secondaryLong, secondaryColorHex = primaryLong),
-                GlassObjectConfig(id = "obj-3", shape = GlassShapeType.BUBBLE, posX = 0.78f, posY = 0.44f, widthScale = 0.52f, heightScale = 0.52f, tintColorHex = primaryLong, secondaryColorHex = secondaryLong),
-            ),
-        )
+        "ai-aurora-titanium" -> Triple(SceneType.DEPTH_PARALLAX, "DIGITAL_GLASS", emptyList<GlassObjectConfig>())
+        "ai-obsidian-waves" -> Triple(SceneType.DEPTH_PARALLAX, "DIGITAL_OUTLINE", emptyList<GlassObjectConfig>())
+        "ai-cyber-prism" -> Triple(SceneType.DEPTH_PARALLAX, "DIGITAL_GRADIENT", emptyList<GlassObjectConfig>())
+        "ai-cyber-sentinel" -> Triple(SceneType.DEPTH_PARALLAX, "ANALOG_GLASS", emptyList<GlassObjectConfig>())
+        "depth-skyline" -> Triple(SceneType.DEPTH_PARALLAX, "DIGITAL_OUTLINE", emptyList<GlassObjectConfig>())
+        "depth-neon-peak" -> Triple(SceneType.WAVE_FIELD, "DIGITAL_GRADIENT", emptyList<GlassObjectConfig>())
+        "depth-solar-eclipse" -> Triple(SceneType.PARTICLE_NEBULA, "ANALOG_GLASS", emptyList<GlassObjectConfig>())
+        "glass-prism-obsidian" -> Triple(SceneType.FLUID_RIBBONS, "DIGITAL_GLASS", emptyList<GlassObjectConfig>())
+        "glass-dome-nebula" -> Triple(SceneType.LIQUID_GLASS_ORBS, "DIGITAL_MINIMAL", emptyList<GlassObjectConfig>())
+        else -> Triple(SceneType.FLUID_GRADIENT, "ANALOG_CLASSIC", emptyList<GlassObjectConfig>())
     }
 
     return LiveCompositionConfig(
@@ -223,6 +148,9 @@ private fun LiquidGlassWallpaperPreset.toLiveComposition(): LiveCompositionConfi
             id = "scene-${id}",
             name = title,
             sceneType = sceneType,
+            animationSpeed = 0.0f,
+            touchEnabled = false,
+            gyroEnabled = false,
             glassMaterial = GlassMaterialConfig(look = look),
             primaryColorHex = primaryLong,
             secondaryColorHex = secondaryLong,
@@ -334,10 +262,19 @@ fun WallpapersScreen(
         scope.launch { persistLiveCompositionSuspend(comp) }
     }
 
+    var activeFilter by remember { mutableStateOf("All") }
+    val filteredPresets = remember(activeFilter) {
+        when (activeFilter) {
+            "3D Spatial" -> depthList
+            "Liquid Glass" -> glassList
+            else -> LiquidGlassWallpaperEngine.presets
+        }
+    }
+
     LazyColumn(
         modifier = modifier.fillMaxSize(),
         contentPadding = PaddingValues(vertical = StudioSpacing.md),
-        verticalArrangement = Arrangement.spacedBy(StudioSpacing.lg),
+        verticalArrangement = Arrangement.spacedBy(StudioSpacing.md),
     ) {
         item {
             Row(
@@ -347,24 +284,54 @@ fun WallpapersScreen(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text("Collection", style = MaterialTheme.typography.displaySmall)
-                Button(
-                    onClick = {
-                        val comp = customComposition
-                            ?: savedActiveComposition
-                            ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
-                        scope.launch {
-                            persistLiveCompositionSuspend(comp)
-                            LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = StudioColors.SolarGold,
-                        contentColor = Color.Black,
-                    ),
-                    shape = RoundedCornerShape(999.dp),
-                ) {
-                    Text("Live Clock", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                Column {
+                    Text("VYORA Studio", style = MaterialTheme.typography.labelMedium, color = StudioColors.CyanPrism)
+                    Text("Wallpapers", style = MaterialTheme.typography.displaySmall)
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(
+                        onClick = {
+                            imagePicker.launch(
+                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly),
+                            )
+                        },
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text("My Photo", style = MaterialTheme.typography.labelMedium)
+                    }
+                    Button(
+                        onClick = {
+                            val comp = customComposition
+                                ?: savedActiveComposition
+                                ?: LiquidGlassWallpaperEngine.presets.first().toLiveComposition()
+                            scope.launch {
+                                persistLiveCompositionSuspend(comp)
+                                LiquidGlassWallpaperEngine.launchLiveWallpaperPicker(context)
+                            }
+                        },
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = StudioColors.SolarGold,
+                            contentColor = Color.Black,
+                        ),
+                        shape = RoundedCornerShape(999.dp),
+                    ) {
+                        Text("Go Live", style = MaterialTheme.typography.labelMedium, color = Color.Black)
+                    }
+                }
+            }
+        }
+
+        item {
+            LazyRow(
+                contentPadding = PaddingValues(horizontal = StudioSpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                items(listOf("All", "3D Spatial", "Liquid Glass")) { filter ->
+                    FilterChip(
+                        selected = activeFilter == filter,
+                        onClick = { activeFilter = filter },
+                        label = { Text(filter) },
+                    )
                 }
             }
         }
@@ -407,24 +374,15 @@ fun WallpapersScreen(
             }
         }
 
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = StudioSpacing.md),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Depth & Clock", style = MaterialTheme.typography.headlineSmall)
-                    Text("Customize →", style = MaterialTheme.typography.labelMedium, color = StudioColors.SolarGold)
-                }
-
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = StudioSpacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(StudioSpacing.sm),
-                ) {
-                    items(depthList, key = { it.id }) { preset ->
+        items(filteredPresets.chunked(2)) { pair ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = StudioSpacing.md),
+                horizontalArrangement = Arrangement.spacedBy(StudioSpacing.sm),
+            ) {
+                pair.forEach { preset ->
+                    Box(modifier = Modifier.weight(1f)) {
                         WallpaperCarouselCard(
                             preset = preset,
                             bitmap = carouselPreviews[preset],
@@ -435,36 +393,8 @@ fun WallpapersScreen(
                         )
                     }
                 }
-            }
-        }
-
-        item {
-            Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = StudioSpacing.md),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text("Liquid Glass", style = MaterialTheme.typography.headlineSmall)
-                    Text("Customize →", style = MaterialTheme.typography.labelMedium, color = StudioColors.CyanPrism)
-                }
-
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = StudioSpacing.md),
-                    horizontalArrangement = Arrangement.spacedBy(StudioSpacing.sm),
-                ) {
-                    items(glassList, key = { it.id }) { preset ->
-                        WallpaperCarouselCard(
-                            preset = preset,
-                            bitmap = carouselPreviews[preset],
-                            onClick = {
-                                applyStep = ApplyStep.PresetAction(preset)
-                                selectedSystemUri = null
-                            },
-                        )
-                    }
+                if (pair.size == 1) {
+                    Box(modifier = Modifier.weight(1f))
                 }
             }
         }
@@ -772,9 +702,9 @@ private fun WallpaperCarouselCard(
 ) {
     Box(
         modifier = Modifier
-            .width(172.dp)
-            .height(306.dp)
-            .clip(RoundedCornerShape(22.dp))
+            .fillMaxWidth()
+            .aspectRatio(9f / 16f)
+            .clip(RoundedCornerShape(24.dp))
             .clickable(onClick = onClick),
     ) {
         if (bitmap != null) {
@@ -1138,9 +1068,14 @@ private fun InteractiveWallpaperCustomizerDialog(
                                         )
                                     }
                                 }
-                                Text("3D Glass Shape", style = MaterialTheme.typography.labelMedium)
-                                val primaryShape = composition.objects.firstOrNull()?.shape ?: GlassShapeType.SPHERE
+                                Text("3D Glass Shape (Optional)", style = MaterialTheme.typography.labelMedium)
+                                val primaryShape = composition.objects.firstOrNull()?.shape
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilterChip(
+                                        selected = composition.objects.isEmpty(),
+                                        onClick = { onCompositionChange(composition.copy(objects = emptyList())) },
+                                        label = { Text("None (Clean)") },
+                                    )
                                     listOf(
                                         GlassShapeType.SPHERE,
                                         GlassShapeType.RING_TORUS,
@@ -1153,8 +1088,21 @@ private fun InteractiveWallpaperCustomizerDialog(
                                         FilterChip(
                                             selected = primaryShape == shape,
                                             onClick = {
-                                                val updated = composition.objects.mapIndexed { idx, obj ->
-                                                    if (idx == 0) obj.copy(shape = shape) else obj
+                                                val updated = if (composition.objects.isEmpty()) {
+                                                    listOf(
+                                                        GlassObjectConfig(
+                                                            id = "obj-1",
+                                                            shape = shape,
+                                                            posX = 0.5f,
+                                                            posY = 0.58f,
+                                                            tintColorHex = scene.primaryColorHex,
+                                                            secondaryColorHex = scene.secondaryColorHex,
+                                                        ),
+                                                    )
+                                                } else {
+                                                    composition.objects.mapIndexed { idx, obj ->
+                                                        if (idx == 0) obj.copy(shape = shape) else obj
+                                                    }
                                                 }
                                                 onCompositionChange(composition.copy(objects = updated))
                                             },
