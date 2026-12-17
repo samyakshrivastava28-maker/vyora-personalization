@@ -17,6 +17,27 @@ class VyoraGlassClockWidgetProvider : BaseVyoraWidgetProvider(WidgetType.CLOCK_D
         widthPx: Int,
         heightPx: Int,
     ): RemoteViews {
+        val type = config.resolvedWidgetType()
+        val customDigital = config.clockDesignId in setOf(
+            "DIGITAL_STACKED",
+            "DIGITAL_DOT_MATRIX",
+            "DIGITAL_OUTLINE",
+            "DIGITAL_SERIF",
+            "DIGITAL_MINIMAL",
+        )
+        if (type != WidgetType.CLOCK_DIGITAL || customDigital) {
+            val views = RemoteViews(context.packageName, R.layout.widget_vyora_image_only)
+            val bmp = WidgetBitmapRenderer.render(
+                config = config,
+                widthPx = widthPx,
+                heightPx = heightPx,
+                includeDynamicContent = true,
+            )
+            views.setImageViewBitmap(R.id.widget_rendered_image, bmp)
+            views.setOnClickPendingIntent(R.id.widget_image_root, createConfigurePendingIntent(context, appWidgetId))
+            return views
+        }
+
         val views = RemoteViews(context.packageName, R.layout.widget_vyora_glass_clock)
         val backdrop = WidgetBitmapRenderer.render(
             config = config,

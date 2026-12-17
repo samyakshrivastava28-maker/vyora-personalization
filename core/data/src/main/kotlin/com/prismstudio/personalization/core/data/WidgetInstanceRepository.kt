@@ -1,4 +1,4 @@
-package com.prismstudio.personalization.core.data
+﻿package com.prismstudio.personalization.core.data
 
 import com.prismstudio.personalization.core.database.WidgetInstanceDao
 import com.prismstudio.personalization.core.database.WidgetInstanceEntity
@@ -102,19 +102,25 @@ class WidgetInstanceRepository(
                 dataSource = "OPEN_METEO",
                 updateIntervalMinutes = 30,
             )
-            WidgetType.CRYPTO_TICKER -> WidgetConfig(
+            WidgetType.WORLD_CLOCK -> WidgetConfig(
                 appWidgetId = appWidgetId,
-                widgetType = WidgetType.CRYPTO_TICKER.name,
-                stylePreset = LiquidGlassLook.PRISM,
-                dataSource = "COINGECKO",
-                updateIntervalMinutes = 15,
-            )
-            WidgetType.DAILY_QUOTE -> WidgetConfig(
-                appWidgetId = appWidgetId,
-                widgetType = WidgetType.DAILY_QUOTE.name,
+                widgetType = WidgetType.WORLD_CLOCK.name,
                 stylePreset = LiquidGlassLook.CRYSTAL,
-                dataSource = "ADVICESLIP",
-                updateIntervalMinutes = 60,
+                dataSource = "WORLD_CLOCK",
+                worldCityName = "London",
+                worldZoneId = "Europe/London",
+            )
+            WidgetType.COUNTDOWN -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                widgetType = WidgetType.COUNTDOWN.name,
+                stylePreset = LiquidGlassLook.PRISM,
+                dataSource = "COUNTDOWN",
+            )
+            WidgetType.NOTES -> WidgetConfig(
+                appWidgetId = appWidgetId,
+                widgetType = WidgetType.NOTES.name,
+                stylePreset = LiquidGlassLook.FROST,
+                dataSource = "USER_NOTES",
             )
         }
     }
@@ -133,3 +139,4 @@ class WidgetInstanceRepository(
         }
     }
 }
+

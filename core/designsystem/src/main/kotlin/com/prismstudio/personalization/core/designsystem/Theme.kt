@@ -13,11 +13,11 @@ enum class StudioThemeMode {
 }
 
 private val StudioDarkColorScheme = darkColorScheme(
-    primary = StudioColors.SolarGold,
-    onPrimary = Color.Black,
-    secondary = StudioColors.CyanPrism,
-    onSecondary = Color.Black,
-    tertiary = StudioColors.VioletPulse,
+    primary = StudioColors.CyanPrism,
+    onPrimary = Color(0xFF041019),
+    secondary = StudioColors.VioletPulse,
+    onSecondary = Color.White,
+    tertiary = StudioColors.EmeraldMint,
     background = Color(0xFF07090F),
     onBackground = StudioColors.TextPrimary,
     surface = StudioColors.SurfaceElevated,

@@ -55,8 +55,9 @@ enum class WidgetType {
     BATTERY,
     CALENDAR,
     WEATHER,
-    CRYPTO_TICKER,
-    DAILY_QUOTE,
+    WORLD_CLOCK,
+    COUNTDOWN,
+    NOTES,
     ;
 
     companion object {
@@ -68,8 +69,10 @@ enum class WidgetType {
                 "BATTERY" -> BATTERY
                 "CALENDAR" -> CALENDAR
                 "WEATHER" -> WEATHER
-                "CRYPTO_TICKER", "CRYPTO" -> CRYPTO_TICKER
-                "DAILY_QUOTE", "QUOTE" -> DAILY_QUOTE
+                "CRYPTO_TICKER", "CRYPTO", "DAILY_QUOTE", "QUOTE" -> fallback
+                "WORLD_CLOCK", "WORLD" -> WORLD_CLOCK
+                "COUNTDOWN" -> COUNTDOWN
+                "NOTES", "NOTE" -> NOTES
                 else -> entries.firstOrNull { it.name == normalized } ?: fallback
             }
         }
@@ -110,6 +113,7 @@ data class ClockOverlayConfig(
     val enabled: Boolean = true,
     val clockStyle: String = "DIGITAL_BOLD",
     val is24Hour: Boolean = true,
+    val showAmPm: Boolean = false,
     val showSeconds: Boolean = false,
     val showDate: Boolean = true,
     val dateFormat: String = "EEE, MMM d",
@@ -118,6 +122,7 @@ data class ClockOverlayConfig(
     val clockColorHex: Long = 0xFFFFFFFF,
     val positionX: Float = 0.5f,
     val positionY: Float = 0.28f,
+    val alignment: String = "CENTER",
     val glassOverlayLook: LiquidGlassLook = LiquidGlassLook.FROST,
 )
 
@@ -213,6 +218,12 @@ data class WidgetConfig(
     val useCurrentLocation: Boolean = false,
     val tempUnit: String = "C",
     val calendarStyle: String = "MONTH_GRID",
+    val clockDesignId: String = "DIGITAL_BOLD",
+    val notesText: String = "Design with clarity.",
+    val countdownTitle: String = "Launch Day",
+    val countdownTargetEpochMs: Long = 0L,
+    val worldZoneId: String = "Europe/London",
+    val worldCityName: String = "London",
 ) {
     fun resolvedWidgetType(): WidgetType = WidgetType.fromRaw(widgetType)
 }

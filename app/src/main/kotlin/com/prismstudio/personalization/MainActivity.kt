@@ -24,6 +24,7 @@ import androidx.compose.material.icons.outlined.Image
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -52,7 +53,7 @@ import com.prismstudio.personalization.feature.discover.DiscoverScreen
 import com.prismstudio.personalization.feature.studio.StudioScreen
 import com.prismstudio.personalization.feature.wallpapers.WallpapersScreen
 import com.prismstudio.personalization.feature.widgets.WidgetsScreen
-import com.prismstudio.personalization.ui.PermissionsBannerCard
+import com.prismstudio.personalization.ui.ContextualNotificationPromptCard
 import com.prismstudio.personalization.ui.VyoraIntroScreen
 import kotlinx.coroutines.launch
 
@@ -112,13 +113,19 @@ private fun PrismStudioShell(
         ) {
             NavHost(
                 navController = navController,
-                startDestination = TopLevelDestination.WALLPAPERS.route,
+                startDestination = TopLevelDestination.DISCOVER.route,
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(bottom = 84.dp),
+                    .navigationBarsPadding()
+                    .padding(bottom = 82.dp),
             ) {
                 composable(TopLevelDestination.DISCOVER.route) {
-                    DiscoverScreen(permissionsSlot = { PermissionsBannerCard() })
+                    DiscoverScreen(
+                        onOpenWallpapers = { navController.navigate(TopLevelDestination.WALLPAPERS.route) },
+                        onOpenWidgets = { navController.navigate(TopLevelDestination.WIDGETS.route) },
+                        onOpenCreate = { navController.navigate(TopLevelDestination.CREATE.route) },
+                        onOpenStudio = { navController.navigate(TopLevelDestination.STUDIO.route) },
+                    )
                 }
                 composable(TopLevelDestination.WALLPAPERS.route) {
                     WallpapersScreen(studioProjectRepository = container.studioProjectRepository)
@@ -141,6 +148,11 @@ private fun PrismStudioShell(
                         onSelectThemeMode = { modeName ->
                             scope.launch { container.preferencesRepository.setThemeMode(modeName) }
                         },
+                        studioProjectRepository = container.studioProjectRepository,
+                        onOpenWallpapers = { navController.navigate(TopLevelDestination.WALLPAPERS.route) },
+                        onOpenWidgets = { navController.navigate(TopLevelDestination.WIDGETS.route) },
+                        onOpenCreate = { navController.navigate(TopLevelDestination.CREATE.route) },
+                        notificationsSlot = { ContextualNotificationPromptCard() },
                     )
                 }
             }
@@ -164,7 +176,7 @@ private fun PrismStudioShell(
                     Box(
                         modifier = Modifier
                             .clip(CircleShape)
-                            .background(if (selected) StudioColors.SolarGold else Color.Transparent)
+                            .background(if (selected) MaterialTheme.colorScheme.primary else Color.Transparent)
                             .clickable {
                                 navController.navigate(dest.route) {
                                     popUpTo(navController.graph.findStartDestination().id) {

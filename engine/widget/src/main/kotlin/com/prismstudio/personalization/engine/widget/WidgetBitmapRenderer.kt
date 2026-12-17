@@ -77,8 +77,9 @@ object WidgetBitmapRenderer {
             WidgetType.BATTERY -> drawBatteryWidget(canvas, config, w.toFloat(), h.toFloat(), batteryState)
             WidgetType.CALENDAR -> drawCalendarWidget(canvas, config, w.toFloat(), h.toFloat(), nowMillis)
             WidgetType.WEATHER -> drawWeatherWidget(canvas, config, w.toFloat(), h.toFloat(), weather)
-            WidgetType.CRYPTO_TICKER -> drawCryptoWidget(canvas, config, w.toFloat(), h.toFloat(), cryptoItems)
-            WidgetType.DAILY_QUOTE -> drawQuoteWidget(canvas, config, w.toFloat(), h.toFloat(), dailyQuote)
+            WidgetType.WORLD_CLOCK -> drawWorldClockWidget(canvas, config, w.toFloat(), h.toFloat(), nowMillis)
+            WidgetType.COUNTDOWN -> drawCountdownWidget(canvas, config, w.toFloat(), h.toFloat(), nowMillis)
+            WidgetType.NOTES -> drawNotesWidget(canvas, config, w.toFloat(), h.toFloat())
         }
         return bitmap
     }
@@ -289,14 +290,66 @@ object WidgetBitmapRenderer {
         val pad = (config.paddingDp * (w / 320f)).coerceIn(20f, 64f)
         val (align, xPos) = resolveAlign(config.textAlignment, w, pad)
 
+        if (config.clockDesignId == "DIGITAL_STACKED") {
+            val hhFmt = if (config.clockFormat.name == "HOUR_12") "hh" else "HH"
+            val hh = SimpleDateFormat(hhFmt, Locale.getDefault()).format(now)
+            val mm = SimpleDateFormat("mm", Locale.getDefault()).format(now)
+            val hhPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = config.primaryColorHex.toInt()
+                textSize = (h * 0.34f * config.typographyScale).coerceIn(26f, h * 0.42f)
+                textAlign = Paint.Align.CENTER
+                typeface = resolveTypeface(config)
+            }
+            val mmPaint = Paint(hhPaint).apply { color = config.accentColorHex.toInt() }
+            canvas.drawText(hh, w * 0.5f, h * 0.42f, hhPaint)
+            canvas.drawText(mm, w * 0.5f, h * 0.74f, mmPaint)
+            if (config.showDate) {
+                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = Color.argb(200, 226, 232, 240)
+                    textSize = (h * 0.085f).coerceIn(12f, 24f)
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.10f
+                }
+                canvas.drawText(dateText, w * 0.5f, h * 0.89f, datePaint)
+            }
+            return
+        }
+
+        if (config.clockDesignId == "DIGITAL_DOT_MATRIX") {
+            val dotText = SimpleDateFormat(if (config.clockFormat.name == "HOUR_12") "hh:mm" else "HH:mm", Locale.getDefault()).format(now)
+            drawDotMatrixDigits(canvas, dotText, w, if (config.showDate) h * 0.56f else h * 0.66f, config.primaryColorHex.toInt())
+            if (config.showDate) {
+                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                    color = config.accentColorHex.toInt()
+                    textSize = (h * 0.10f).coerceIn(13f, 28f)
+                    textAlign = Paint.Align.CENTER
+                    letterSpacing = 0.10f
+                }
+                canvas.drawText(dateText, w * 0.5f, h * 0.78f, datePaint)
+            }
+            return
+        }
+
         val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             color = config.primaryColorHex.toInt()
             textSize = (h * 0.34f * config.typographyScale).coerceIn(28f, h * 0.48f)
             textAlign = align
             typeface = resolveTypeface(config)
+            if (config.clockDesignId == "DIGITAL_OUTLINE") {
+                style = Paint.Style.STROKE
+                strokeWidth = 3.5f
+            }
         }
         val yTime = if (config.showDate) h * 0.52f else h * 0.60f
         canvas.drawText(timeText, xPos, yTime, timePaint)
+
+        if (config.clockDesignId == "DIGITAL_MINIMAL") {
+            val rule = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+                color = Color.argb(120, 255, 255, 255)
+                strokeWidth = 2f
+            }
+            canvas.drawLine(w * 0.25f, yTime + h * 0.06f, w * 0.75f, yTime + h * 0.06f, rule)
+        }
 
         if (config.showDate) {
             val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -306,7 +359,7 @@ object WidgetBitmapRenderer {
                 typeface = resolveTypeface(config)
                 letterSpacing = 0.08f
             }
-            canvas.drawText(dateText, xPos, yTime + (h * 0.17f), datePaint)
+            canvas.drawText(dateText, xPos, yTime + (h * 0.19f), datePaint)
         }
 
         val label = config.customLabel.ifBlank { "VYORA • S WEB HUB" }
@@ -317,6 +370,38 @@ object WidgetBitmapRenderer {
             letterSpacing = 0.12f
         }
         canvas.drawText(label, xPos, h - pad * 0.7f, tagPaint)
+    }
+
+    private fun drawDotMatrixDigits(canvas: Canvas, text: String, w: Float, baselineY: Float, color: Int) {
+        val glyphs = mapOf(
+            '0' to intArrayOf(0b01110, 0b10001, 0b10011, 0b10101, 0b11001, 0b10001, 0b01110),
+            '1' to intArrayOf(0b00100, 0b01100, 0b00100, 0b00100, 0b00100, 0b00100, 0b01110),
+            '2' to intArrayOf(0b01110, 0b10001, 0b00001, 0b00110, 0b01000, 0b10000, 0b11111),
+            '3' to intArrayOf(0b11110, 0b00001, 0b00001, 0b01110, 0b00001, 0b00001, 0b11110),
+            '4' to intArrayOf(0b00010, 0b00110, 0b01010, 0b10010, 0b11111, 0b00010, 0b00010),
+            '5' to intArrayOf(0b11111, 0b10000, 0b11110, 0b00001, 0b00001, 0b10001, 0b01110),
+            '6' to intArrayOf(0b00110, 0b01000, 0b10000, 0b11110, 0b10001, 0b10001, 0b01110),
+            '7' to intArrayOf(0b11111, 0b00001, 0b00010, 0b00100, 0b01000, 0b01000, 0b01000),
+            '8' to intArrayOf(0b01110, 0b10001, 0b10001, 0b01110, 0b10001, 0b10001, 0b01110),
+            '9' to intArrayOf(0b01110, 0b10001, 0b10001, 0b01111, 0b00001, 0b00010, 0b01100),
+            ':' to intArrayOf(0b00000, 0b00100, 0b00100, 0b00000, 0b00100, 0b00100, 0b00000),
+        )
+        val list = text.map { glyphs[it] ?: glyphs[':']!! }
+        val totalCols = list.size * 5 + (list.size - 1) * 1.5f
+        val pitch = (w * 0.68f) / totalCols.coerceAtLeast(1f)
+        val startX = (w - totalCols * pitch) * 0.5f
+        val startY = baselineY - 7f * pitch
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
+        list.forEachIndexed { idx, rows ->
+            val gx = startX + idx * 6.5f * pitch
+            for (r in rows.indices) {
+                for (c in 0 until 5) {
+                    if ((rows[r] and (1 shl (4 - c))) != 0) {
+                        canvas.drawCircle(gx + (c + 0.5f) * pitch, startY + (r + 0.5f) * pitch, pitch * 0.36f, paint)
+                    }
+                }
+            }
+        }
     }
 
     private fun drawAnalogClock(canvas: Canvas, config: WidgetConfig, w: Float, h: Float, nowMillis: Long) {
@@ -647,6 +732,124 @@ object WidgetBitmapRenderer {
         if (current.isNotEmpty()) lines += current
         lines.take(3).forEachIndexed { idx, line ->
             canvas.drawText(line, pad, h * (0.44f + idx * 0.18f), quotePaint)
+        }
+    }
+
+    private fun drawWorldClockWidget(
+        canvas: Canvas,
+        config: WidgetConfig,
+        w: Float,
+        h: Float,
+        nowMillis: Long,
+    ) {
+        val tz = java.util.TimeZone.getTimeZone(config.worldZoneId.ifBlank { "Europe/London" })
+        val now = Date(nowMillis)
+        val fmtPattern = if (config.clockFormat.name == "HOUR_12") "hh:mm a" else "HH:mm"
+        val timeFmt = SimpleDateFormat(fmtPattern, Locale.getDefault()).apply { timeZone = tz }
+        val dateFmt = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).apply { timeZone = tz }
+        val offsetHours = tz.getOffset(nowMillis) / 3_600_000.0
+        val offsetText = if (offsetHours >= 0) "UTC+${"%.1f".format(offsetHours).removeSuffix(".0")}" else "UTC${"%.1f".format(offsetHours).removeSuffix(".0")}"
+
+        val pad = w * 0.09f
+        val cityPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.accentColorHex.toInt()
+            textSize = (h * 0.12f).coerceIn(16f, 30f)
+            typeface = resolveTypeface(config)
+            letterSpacing = 0.08f
+        }
+        canvas.drawText("${config.worldCityName.ifBlank { "London" }.uppercase(Locale.getDefault())} • $offsetText", pad, h * 0.26f, cityPaint)
+
+        val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.34f * config.typographyScale).coerceIn(28f, h * 0.45f)
+            typeface = resolveTypeface(config)
+        }
+        canvas.drawText(timeFmt.format(now), pad, h * 0.64f, timePaint)
+
+        val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(190, 203, 213, 225)
+            textSize = (h * 0.105f).coerceIn(13f, 26f)
+            typeface = resolveTypeface(config)
+        }
+        canvas.drawText(dateFmt.format(now), pad, h * 0.83f, datePaint)
+    }
+
+    private fun drawCountdownWidget(
+        canvas: Canvas,
+        config: WidgetConfig,
+        w: Float,
+        h: Float,
+        nowMillis: Long,
+    ) {
+        val targetMs = if (config.countdownTargetEpochMs > 0L) {
+            config.countdownTargetEpochMs
+        } else {
+            nowMillis + 14L * 24L * 3_600_000L
+        }
+        val diffMs = (targetMs - nowMillis).coerceAtLeast(0L)
+        val days = (diffMs / 86_400_000L).toInt()
+        val hours = ((diffMs % 86_400_000L) / 3_600_000L).toInt()
+        val pad = w * 0.09f
+
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.accentColorHex.toInt()
+            textSize = (h * 0.11f).coerceIn(14f, 26f)
+            typeface = resolveTypeface(config)
+            letterSpacing = 0.08f
+        }
+        canvas.drawText(config.countdownTitle.ifBlank { "COUNTDOWN" }.uppercase(Locale.getDefault()), pad, h * 0.25f, headerPaint)
+
+        val bigPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.34f * config.typographyScale).coerceIn(28f, h * 0.44f)
+            typeface = resolveTypeface(config)
+        }
+        canvas.drawText("${days}d ${hours}h", pad, h * 0.62f, bigPaint)
+
+        val subPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.argb(185, 203, 213, 225)
+            textSize = (h * 0.10f).coerceIn(13f, 24f)
+        }
+        val targetStr = SimpleDateFormat("EEE, MMM d", Locale.getDefault()).format(Date(targetMs))
+        canvas.drawText("Target: $targetStr", pad, h * 0.82f, subPaint)
+    }
+
+    private fun drawNotesWidget(
+        canvas: Canvas,
+        config: WidgetConfig,
+        w: Float,
+        h: Float,
+    ) {
+        val pad = w * 0.09f
+        val headerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.accentColorHex.toInt()
+            textSize = (h * 0.10f).coerceIn(13f, 24f)
+            typeface = resolveTypeface(config)
+            letterSpacing = 0.12f
+        }
+        canvas.drawText(config.customLabel.ifBlank { "QUICK NOTE" }.uppercase(Locale.getDefault()), pad, h * 0.24f, headerPaint)
+
+        val notePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = config.primaryColorHex.toInt()
+            textSize = (h * 0.14f * config.typographyScale).coerceIn(16f, 34f)
+            typeface = resolveTypeface(config)
+        }
+        val maxW = w - pad * 2f
+        val words = config.notesText.ifBlank { "Tap to write a note." }.split(" ")
+        val lines = mutableListOf<String>()
+        var current = ""
+        for (word in words) {
+            val cand = if (current.isEmpty()) word else "$current $word"
+            if (notePaint.measureText(cand) <= maxW) {
+                current = cand
+            } else {
+                if (current.isNotEmpty()) lines += current
+                current = word
+            }
+        }
+        if (current.isNotEmpty()) lines += current
+        lines.take(3).forEachIndexed { idx, line ->
+            canvas.drawText(line, pad, h * (0.45f + idx * 0.18f), notePaint)
         }
     }
 }

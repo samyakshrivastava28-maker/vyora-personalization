@@ -10,5 +10,11 @@
     <string name="widget_calendar_desc">Monthly calendar grid with Liquid Glass surface</string>
     <string name="widget_weather_name">VYORA Glass Weather</string>
     <string name="widget_weather_desc">Live Open-Meteo weather card with Liquid Glass styling</string>
+    <string name="widget_world_clock_name">VYORA World Clock</string>
+    <string name="widget_world_clock_desc">Live timezone &amp; UTC offset card with Liquid Glass styling</string>
+    <string name="widget_countdown_name">VYORA Event Countdown</string>
+    <string name="widget_countdown_desc">Days &amp; hours countdown card with Liquid Glass styling</string>
+    <string name="widget_notes_name">VYORA Quick Notes</string>
+    <string name="widget_notes_desc">Customizable sticky note widget with Liquid Glass styling</string>
     <string name="live_wallpaper_desc">VYORA Liquid Glass Live — Interactive prism glass, live clock &amp; gyro motion by S Web Hub</string>
 </resources>

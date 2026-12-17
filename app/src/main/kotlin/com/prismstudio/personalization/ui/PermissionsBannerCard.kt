@@ -10,17 +10,14 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -29,14 +26,15 @@ import com.prismstudio.personalization.core.designsystem.LiquidGlassCard
 import com.prismstudio.personalization.core.designsystem.StudioSpacing
 import com.prismstudio.personalization.core.model.LiquidGlassLook
 
+/**
+ * Only requests runtime notification permission when explicitly triggered by the user.
+ * Photos use Android's scoped Photo Picker (no broad media permission needed), and
+ * Weather uses manual city search (no location permission needed).
+ */
 fun requiredRuntimePermissions(): Array<String> = buildList {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
         add(Manifest.permission.POST_NOTIFICATIONS)
-        add(Manifest.permission.READ_MEDIA_IMAGES)
-    } else {
-        add(Manifest.permission.READ_EXTERNAL_STORAGE)
     }
-    add(Manifest.permission.ACCESS_COARSE_LOCATION)
 }.toTypedArray()
 
 fun hasAllRuntimePermissions(context: Context): Boolean =
@@ -45,43 +43,37 @@ fun hasAllRuntimePermissions(context: Context): Boolean =
     }
 
 @Composable
-fun PermissionsBannerCard(
+fun ContextualNotificationPromptCard(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
-    var allGranted by remember { mutableStateOf(hasAllRuntimePermissions(context)) }
-    var promptedOnce by rememberSaveable { mutableStateOf(false) }
+    var granted by remember { mutableStateOf(hasAllRuntimePermissions(context)) }
+    var dismissed by remember { mutableStateOf(false) }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
     ) { results ->
-        allGranted = results.values.all { it } || hasAllRuntimePermissions(context)
+        granted = results.values.all { it } || hasAllRuntimePermissions(context)
     }
 
-    LaunchedEffect(allGranted, promptedOnce) {
-        if (!allGranted && !promptedOnce) {
-            promptedOnce = true
-            launcher.launch(requiredRuntimePermissions())
-        }
-    }
-
-    if (!allGranted) {
+    if (!granted && !dismissed && requiredRuntimePermissions().isNotEmpty()) {
         LiquidGlassCard(
             modifier = modifier.fillMaxWidth(),
             look = LiquidGlassLook.FROST,
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
-                Text("Permissions Required", style = MaterialTheme.typography.titleMedium)
+                Text("Render & Update Alerts", style = MaterialTheme.typography.titleMedium)
                 Text(
-                    "VYORA needs Photos/Media access (for Wallpaper & Depth Studio), Notifications (for render alerts), and Approximate Location (for Weather widgets). Wallpaper apply permission is already granted.",
+                    "Enable notifications only if you want alerts when exports or widget updates finish.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Row(horizontalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
                     Button(onClick = { launcher.launch(requiredRuntimePermissions()) }) {
-                        Text("Grant Permissions")
+                        Text("Enable Alerts")
                     }
-                    OutlinedButton(onClick = { allGranted = true }) {
-                        Text("Later")
+                    OutlinedButton(onClick = { dismissed = true }) {
+                        Text("Not Now")
                     }
                 }
             }

@@ -123,6 +123,7 @@ private fun MotionStudioTab(
     var composition by remember { mutableStateOf(LiveCompositionConfig()) }
     var selectedObjIndex by remember { mutableIntStateOf(0) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var showAdvancedMotion by remember { mutableStateOf(false) }
 
     val motionController = remember { RotationVectorMotionController(context) }
     DisposableEffect(Unit) {
@@ -134,18 +135,24 @@ private fun MotionStudioTab(
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(StudioSpacing.md),
+        contentPadding = PaddingValues(
+            start = StudioSpacing.md,
+            end = StudioSpacing.md,
+            top = StudioSpacing.md,
+            bottom = 96.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(StudioSpacing.md),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
                 Text("3D Motion Studio", style = MaterialTheme.typography.displaySmall)
                 Text(
-                    "Tilt your phone to test X/Y/Z glass motion live—uses the exact OpenGL ES shader as VyoraLiveWallpaperService.",
+                    "Design your own interactive Liquid Glass scene and customize shapes, depth, and motion.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 statusMsg?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = StudioColors.SolarGold)
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
@@ -219,12 +226,12 @@ private fun MotionStudioTab(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         listOf(
-                            SceneType.LIQUID_GLASS_ORBS,
-                            SceneType.FLUID_RIBBONS,
-                            SceneType.WAVE_FIELD,
-                            SceneType.PARTICLE_NEBULA,
-                            SceneType.FLUID_GRADIENT,
-                        ).forEach { scene ->
+                            SceneType.LIQUID_GLASS_ORBS to "Liquid Orbs",
+                            SceneType.FLUID_RIBBONS to "Fluid Ribbons",
+                            SceneType.WAVE_FIELD to "Wave Field",
+                            SceneType.PARTICLE_NEBULA to "Nebula",
+                            SceneType.FLUID_GRADIENT to "Gradient",
+                        ).forEach { (scene, label) ->
                             FilterChip(
                                 selected = composition.scene.sceneType == scene,
                                 onClick = {
@@ -232,7 +239,7 @@ private fun MotionStudioTab(
                                         scene = composition.scene.copy(sceneType = scene),
                                     )
                                 },
-                                label = { Text(scene.name.replace('_', ' ')) },
+                                label = { Text(label) },
                             )
                         }
                     }
@@ -339,7 +346,16 @@ private fun MotionStudioTab(
                             valueRange = 0f..1.5f,
                         )
 
-                        Text("X / Y / Z Phone Motion", style = MaterialTheme.typography.titleMedium)
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text("Motion Feel", style = MaterialTheme.typography.titleMedium)
+                            OutlinedButton(onClick = { showAdvancedMotion = !showAdvancedMotion }) {
+                                Text(if (showAdvancedMotion) "Hide Advanced" else "Advanced")
+                            }
+                        }
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             MotionProfile.entries.forEach { profile ->
                                 FilterChip(
@@ -358,45 +374,54 @@ private fun MotionStudioTab(
                                         )
                                         composition = composition.copy(objects = updated)
                                     },
-                                    label = { Text(profile.name) },
+                                    label = { Text(profile.name.lowercase().replaceFirstChar { it.uppercase() }) },
                                 )
                             }
                         }
 
-                        obj.motionBindings.forEachIndexed { bIdx, binding ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.SpaceBetween,
-                                verticalAlignment = Alignment.CenterVertically,
-                            ) {
-                                Text(
-                                    "${binding.axis.name} → ${binding.target.name}",
-                                    style = MaterialTheme.typography.bodyMedium,
-                                )
-                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                                    FilterChip(
-                                        selected = binding.inverted,
-                                        onClick = {
-                                            val newBindings = obj.motionBindings.toMutableList()
-                                            newBindings[bIdx] = binding.copy(inverted = !binding.inverted)
-                                            val updated = composition.objects.toMutableList()
-                                            updated[selectedObjIndex] = obj.copy(motionBindings = newBindings)
-                                            composition = composition.copy(objects = updated)
-                                        },
-                                        label = { Text("Invert") },
+                        if (showAdvancedMotion) {
+                            Text("Advanced Axis Mapping & Calibration", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+                            obj.motionBindings.forEachIndexed { bIdx, binding ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.SpaceBetween,
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Text(
+                                        "${binding.axis.name} → ${binding.target.name}",
+                                        style = MaterialTheme.typography.bodyMedium,
                                     )
-                                    Switch(
-                                        checked = binding.enabled,
-                                        onCheckedChange = { en ->
-                                            val newBindings = obj.motionBindings.toMutableList()
-                                            newBindings[bIdx] = binding.copy(enabled = en)
-                                            val updated = composition.objects.toMutableList()
-                                            updated[selectedObjIndex] = obj.copy(motionBindings = newBindings)
-                                            composition = composition.copy(objects = updated)
-                                        },
-                                    )
+                                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                        FilterChip(
+                                            selected = binding.inverted,
+                                            onClick = {
+                                                val newBindings = obj.motionBindings.toMutableList()
+                                                newBindings[bIdx] = binding.copy(inverted = !binding.inverted)
+                                                val updated = composition.objects.toMutableList()
+                                                updated[selectedObjIndex] = obj.copy(motionBindings = newBindings)
+                                                composition = composition.copy(objects = updated)
+                                            },
+                                            label = { Text("Invert") },
+                                        )
+                                        Switch(
+                                            checked = binding.enabled,
+                                            onCheckedChange = { en ->
+                                                val newBindings = obj.motionBindings.toMutableList()
+                                                newBindings[bIdx] = binding.copy(enabled = en)
+                                                val updated = composition.objects.toMutableList()
+                                                updated[selectedObjIndex] = obj.copy(motionBindings = newBindings)
+                                                composition = composition.copy(objects = updated)
+                                            },
+                                        )
+                                    }
                                 }
                             }
+                            OutlinedButton(
+                                onClick = {
+                                    motionController.resetCalibration()
+                                    statusMsg = "Motion center calibrated."
+                                },
+                            ) { Text("Calibrate Neutral Angle") }
                         }
                     }
                 }
@@ -458,6 +483,7 @@ private fun DepthPhotoStudioTab() {
     var eraseMode by remember { mutableStateOf(false) }
     var parallaxStrength by remember { mutableFloatStateOf(0.55f) }
     var statusMsg by remember { mutableStateOf<String?>(null) }
+    var showAdvancedMotion by remember { mutableStateOf(false) }
 
     fun rebuildPreview(res: DepthSegmentationResult) {
         composedPreview = DepthComposerEngine.composeDepthLayers(

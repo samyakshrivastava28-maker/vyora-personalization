@@ -231,157 +231,26 @@ class VyoraSceneShaderRenderer(
         val pattern = when {
             clock.is24Hour && clock.showSeconds -> "HH:mm:ss"
             clock.is24Hour -> "HH:mm"
+            clock.showSeconds && clock.showAmPm -> "hh:mm:ss a"
             clock.showSeconds -> "hh:mm:ss"
+            clock.showAmPm -> "hh:mm a"
             else -> "hh:mm"
         }
         val timeText = SimpleDateFormat(pattern, Locale.getDefault()).format(now)
         val isAnalog = clock.clockStyle.startsWith("ANALOG")
-        val secKey = if (isAnalog && clock.showSeconds) cal.get(Calendar.SECOND).toString() else ""
-        val key = "$timeText|$secKey|${clock.clockStyle}|${clock.showDate}|${clock.dateFormat}|${clock.fontFamily}|${clock.clockColorHex}"
+        val secKey = if ((isAnalog && (clock.showSeconds || clock.clockStyle == "ANALOG_MINIMAL")) || clock.showSeconds) {
+            cal.get(Calendar.SECOND).toString()
+        } else {
+            ""
+        }
+        val key = "$timeText|$secKey|${clock.clockStyle}|${clock.showDate}|${clock.dateFormat}|${clock.fontFamily}|${clock.clockColorHex}|${clock.alignment}|${clock.showAmPm}"
         if (key == lastClockKey) return
         lastClockKey = key
 
         val bmp = Bitmap.createBitmap(768, 384, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bmp)
         canvas.drawColor(Color.TRANSPARENT)
-
-        val baseColor = clock.clockColorHex.toInt()
-        val cAlpha = Color.alpha(baseColor).coerceIn(20, 255)
-        val typefaceObj = Typeface.create(
-            when (clock.fontFamily.uppercase(Locale.US)) {
-                "SERIF" -> Typeface.SERIF
-                "MONO" -> Typeface.MONOSPACE
-                else -> Typeface.SANS_SERIF
-            },
-            if (clock.clockStyle == "DIGITAL_MINIMAL") Typeface.NORMAL else Typeface.BOLD,
-        )
-
-        if (isAnalog) {
-            val cx = 384f
-            val cy = if (clock.showDate) 165f else 192f
-            val radius = if (clock.showDate) 136f else 156f
-            val isGlassDial = clock.clockStyle == "ANALOG_GLASS"
-
-            if (!isGlassDial) {
-                val dialBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb((cAlpha * 0.35f).toInt(), 12, 16, 26)
-                }
-                canvas.drawCircle(cx, cy, radius, dialBg)
-                val rimPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    style = Paint.Style.STROKE
-                    strokeWidth = 4f
-                    color = Color.argb(cAlpha, Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
-                }
-                canvas.drawCircle(cx, cy, radius, rimPaint)
-            }
-
-            val tickPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = Color.argb((cAlpha * 0.7f).toInt(), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
-                strokeWidth = 3.5f
-                strokeCap = Paint.Cap.ROUND
-            }
-            for (i in 0 until 12) {
-                val angle = Math.toRadians(i * 30.0 - 90.0)
-                val inner = if (i % 3 == 0) radius * 0.78f else radius * 0.86f
-                canvas.drawLine(
-                    cx + (cos(angle) * inner).toFloat(),
-                    cy + (sin(angle) * inner).toFloat(),
-                    cx + (cos(angle) * (radius * 0.94f)).toFloat(),
-                    cy + (sin(angle) * (radius * 0.94f)).toFloat(),
-                    tickPaint,
-                )
-            }
-
-            val hr = cal.get(Calendar.HOUR)
-            val min = cal.get(Calendar.MINUTE)
-            val sec = cal.get(Calendar.SECOND)
-            val hrAngle = Math.toRadians(((hr + min / 60.0) * 30.0) - 90.0)
-            val minAngle = Math.toRadians(((min + sec / 60.0) * 6.0) - 90.0)
-
-            val hrPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = baseColor
-                strokeWidth = 9f
-                strokeCap = Paint.Cap.ROUND
-            }
-            canvas.drawLine(cx, cy, cx + (cos(hrAngle) * radius * 0.52f).toFloat(), cy + (sin(hrAngle) * radius * 0.52f).toFloat(), hrPaint)
-
-            val minPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = baseColor
-                strokeWidth = 6f
-                strokeCap = Paint.Cap.ROUND
-            }
-            canvas.drawLine(cx, cy, cx + (cos(minAngle) * radius * 0.76f).toFloat(), cy + (sin(minAngle) * radius * 0.76f).toFloat(), minPaint)
-
-            if (clock.showSeconds) {
-                val secAngle = Math.toRadians((sec * 6.0) - 90.0)
-                val secPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(cAlpha, 103, 232, 249)
-                    strokeWidth = 3f
-                    strokeCap = Paint.Cap.ROUND
-                }
-                canvas.drawLine(cx, cy, cx + (cos(secAngle) * radius * 0.84f).toFloat(), cy + (sin(secAngle) * radius * 0.84f).toFloat(), secPaint)
-            }
-            canvas.drawCircle(cx, cy, 7f, hrPaint)
-
-            if (clock.showDate) {
-                val dateText = SimpleDateFormat(clock.dateFormat, Locale.getDefault()).format(now).uppercase(Locale.getDefault())
-                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb(cAlpha, 103, 232, 249)
-                    textSize = 32f
-                    textAlign = Paint.Align.CENTER
-                    letterSpacing = 0.14f
-                    typeface = typefaceObj
-                }
-                canvas.drawText(dateText, 384f, 352f, datePaint)
-            }
-        } else {
-            val timePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                color = baseColor
-                textSize = if (clock.showSeconds) 132f else 164f
-                textAlign = Paint.Align.CENTER
-                typeface = typefaceObj
-                letterSpacing = if (clock.clockStyle == "DIGITAL_MINIMAL") 0.08f else -0.04f
-                when (clock.clockStyle) {
-                    "DIGITAL_OUTLINE" -> {
-                        style = Paint.Style.STROKE
-                        strokeWidth = 5.5f
-                    }
-                    "DIGITAL_GRADIENT" -> {
-                        shader = android.graphics.LinearGradient(
-                            140f, 80f, 628f, 240f,
-                            intArrayOf(
-                                baseColor,
-                                Color.argb(cAlpha, 103, 232, 249),
-                                Color.argb(cAlpha, 168, 85, 247),
-                            ),
-                            null,
-                            android.graphics.Shader.TileMode.CLAMP,
-                        )
-                    }
-                }
-            }
-            canvas.drawText(timeText, 384f, 210f, timePaint)
-
-            if (clock.clockStyle == "DIGITAL_MINIMAL") {
-                val rulePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb((cAlpha * 0.45f).toInt(), Color.red(baseColor), Color.green(baseColor), Color.blue(baseColor))
-                    strokeWidth = 2.5f
-                }
-                canvas.drawLine(250f, 238f, 518f, 238f, rulePaint)
-            }
-
-            if (clock.showDate) {
-                val dateText = SimpleDateFormat(clock.dateFormat, Locale.getDefault()).format(now).uppercase(Locale.getDefault())
-                val datePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-                    color = Color.argb((cAlpha * 0.88f).toInt(), 103, 232, 249)
-                    textSize = 36f
-                    textAlign = Paint.Align.CENTER
-                    letterSpacing = 0.14f
-                    typeface = typefaceObj
-                }
-                canvas.drawText(dateText, 384f, 292f, datePaint)
-            }
-        }
+        ClockFaceCanvasRenderer.drawClock(canvas, 768f, 384f, clock, now.time)
 
         GLES20.glBindTexture(GLES20.GL_TEXTURE_2D, clockTexId)
         GLUtils.texImage2D(GLES20.GL_TEXTURE_2D, 0, bmp, 0)

@@ -37,10 +37,6 @@ class MainActivitySmokeTest {
         }
 
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Collection").assertIsDisplayed()
-
-        composeRule.onNodeWithContentDescription("Discover").performClick()
-        composeRule.waitForIdle()
         composeRule.onNodeWithText("VYORA").assertIsDisplayed()
 
         composeRule.onNodeWithContentDescription("Widgets").performClick()
@@ -57,6 +53,10 @@ class MainActivitySmokeTest {
 
         composeRule.onNodeWithContentDescription("Wallpapers").performClick()
         composeRule.waitForIdle()
-        composeRule.onNodeWithText("Collection").assertIsDisplayed()
+        composeRule.onNodeWithText("Wallpapers").assertIsDisplayed()
+
+        composeRule.onNodeWithContentDescription("Discover").performClick()
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("VYORA").assertIsDisplayed()
     }
 }

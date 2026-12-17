@@ -4,6 +4,8 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,7 +17,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -48,7 +53,9 @@ import com.prismstudio.personalization.core.data.WidgetInstanceRepository
 import com.prismstudio.personalization.core.designsystem.LiquidGlassCard
 import com.prismstudio.personalization.core.designsystem.StudioColors
 import com.prismstudio.personalization.core.designsystem.StudioSpacing
+import com.prismstudio.personalization.core.designsystem.VyoraColorPicker
 import com.prismstudio.personalization.core.designsystem.VyoraSurfaceStyle
+import com.prismstudio.personalization.core.model.ClockDesignCatalog
 import com.prismstudio.personalization.core.model.ClockFormat
 import com.prismstudio.personalization.core.model.ClockMode
 import com.prismstudio.personalization.core.model.ConfigJson
@@ -62,6 +69,7 @@ import com.prismstudio.personalization.core.network.PublicWidgetFeeds
 import com.prismstudio.personalization.core.network.WeatherRepository
 import com.prismstudio.personalization.engine.widget.BatteryStateReader
 import com.prismstudio.personalization.engine.widget.WidgetBitmapRenderer
+import com.prismstudio.personalization.engine.widget.WidgetPresetCatalog
 import kotlinx.coroutines.launch
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -98,14 +106,13 @@ fun WidgetsScreen(
                 longitude = config.longitude ?: 77.2090,
                 cityName = config.cityQuery.ifBlank { "New Delhi" },
             )
-        } else if ((type == WidgetType.CRYPTO_TICKER || type == WidgetType.DAILY_QUOTE) && publicFeedClient != null) {
-            publicFeeds = publicFeedClient.getFeeds()
         }
     }
 
     val previewBitmap = remember(config, batteryState, weatherSnapshot, publicFeeds) {
         val isSquare = config.resolvedWidgetType() == WidgetType.BATTERY ||
-            config.resolvedWidgetType() == WidgetType.CLOCK_ANALOG
+            config.resolvedWidgetType() == WidgetType.CLOCK_ANALOG ||
+            config.clockDesignId == "DIGITAL_STACKED"
         val wPx = if (isSquare) 440 else 760
         val hPx = if (isSquare) 440 else 360
         WidgetBitmapRenderer.render(
@@ -120,13 +127,18 @@ fun WidgetsScreen(
         )
     }
 
+    var selectedPresetId by remember { mutableStateOf(WidgetPresetCatalog.presets.first().id) }
+
     fun providerClassFor(type: WidgetType): String = when (type) {
-        WidgetType.CLOCK_DIGITAL, WidgetType.CRYPTO_TICKER, WidgetType.DAILY_QUOTE ->
+        WidgetType.CLOCK_DIGITAL ->
             "com.prismstudio.personalization.widget.VyoraGlassClockWidgetProvider"
         WidgetType.CLOCK_ANALOG -> "com.prismstudio.personalization.widget.VyoraAnalogClockWidgetProvider"
         WidgetType.BATTERY -> "com.prismstudio.personalization.widget.VyoraBatteryStatusWidgetProvider"
         WidgetType.CALENDAR -> "com.prismstudio.personalization.widget.VyoraCalendarWidgetProvider"
         WidgetType.WEATHER -> "com.prismstudio.personalization.widget.VyoraWeatherWidgetProvider"
+        WidgetType.WORLD_CLOCK -> "com.prismstudio.personalization.widget.VyoraWorldClockWidgetProvider"
+        WidgetType.COUNTDOWN -> "com.prismstudio.personalization.widget.VyoraCountdownWidgetProvider"
+        WidgetType.NOTES -> "com.prismstudio.personalization.widget.VyoraNotesWidgetProvider"
     }
 
     fun pinCurrentWidget() {
@@ -146,43 +158,122 @@ fun WidgetsScreen(
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
-        contentPadding = PaddingValues(StudioSpacing.md),
+        contentPadding = PaddingValues(
+            start = StudioSpacing.md,
+            end = StudioSpacing.md,
+            top = StudioSpacing.md,
+            bottom = 96.dp,
+        ),
         verticalArrangement = Arrangement.spacedBy(StudioSpacing.md),
     ) {
         item {
             Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
                 Text("Widget Studio", style = MaterialTheme.typography.displaySmall)
                 Text(
-                    "True-output preview rendered by the exact home-screen bitmap engine.",
+                    "Customize a widget style, preview it, and add it to your home screen.",
                     style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 statusMsg?.let {
-                    Text(it, style = MaterialTheme.typography.labelMedium, color = StudioColors.SolarGold)
+                    Text(it, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
                 }
             }
         }
 
-        // True-Output Widget Preview
+        // Compact Widget Preview
         item {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(210.dp)
-                    .clip(RoundedCornerShape(24.dp))
-                    .background(
-                        Brush.linearGradient(
-                            listOf(Color(0xFF04060B), Color(0xFF102A3F), Color(0xFF281242)),
-                        ),
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(168.dp)
+                        .clip(RoundedCornerShape(22.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF04060B), Color(0xFF102A3F), Color(0xFF281242)),
+                            ),
+                        )
+                        .padding(14.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Image(
+                        bitmap = previewBitmap.asImageBitmap(),
+                        contentDescription = "Widget Live Output Preview",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
                     )
-                    .padding(18.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Image(
-                    bitmap = previewBitmap.asImageBitmap(),
-                    contentDescription = "Widget Live Output Preview",
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
+                }
+                Text(
+                    "In-app preview • Launcher widgets refresh on Android's widget schedule.",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
+            }
+        }
+
+        // Browsable Widget Preset Gallery (22 distinct presets)
+        item {
+            Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
+                Text(
+                    "Design Gallery (${WidgetPresetCatalog.presets.size} Presets)",
+                    style = MaterialTheme.typography.titleMedium,
+                )
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(WidgetPresetCatalog.presets, key = { it.id }) { preset ->
+                        val isSelected = selectedPresetId == preset.id
+                        val thumbBmp = remember(preset.id, batteryState, weatherSnapshot) {
+                            val w = if (preset.isSquare) 240 else 360
+                            val h = if (preset.isSquare) 240 else 180
+                            WidgetBitmapRenderer.render(
+                                config = preset.applyToConfig(WidgetConfig(appWidgetId = config.appWidgetId)),
+                                widthPx = w,
+                                heightPx = h,
+                                includeDynamicContent = true,
+                                batteryState = batteryState,
+                                weather = weatherSnapshot,
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .width(156.dp)
+                                .clip(RoundedCornerShape(18.dp))
+                                .background(Color(0xFF0E1320))
+                                .border(
+                                    width = if (isSelected) 2.dp else 1.dp,
+                                    color = if (isSelected) StudioColors.CyanPrism else Color.White.copy(alpha = 0.14f),
+                                    shape = RoundedCornerShape(18.dp),
+                                )
+                                .clickable {
+                                    selectedPresetId = preset.id
+                                    config = preset.applyToConfig(config)
+                                    statusMsg = "Selected ${preset.title} (${preset.sizeLabel})."
+                                }
+                                .padding(10.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Image(
+                                bitmap = thumbBmp.asImageBitmap(),
+                                contentDescription = preset.title,
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(78.dp),
+                            )
+                            Text(
+                                preset.title,
+                                style = MaterialTheme.typography.labelLarge,
+                                color = if (isSelected) StudioColors.CyanPrism else Color.White,
+                                maxLines = 1,
+                            )
+                            Text(
+                                "${preset.sizeLabel} • ${preset.subtitle}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = StudioColors.TextSecondary,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -200,6 +291,16 @@ fun WidgetsScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         WidgetType.entries.forEach { type ->
+                            val label = when (type) {
+                                WidgetType.CLOCK_DIGITAL -> "Digital Clock"
+                                WidgetType.CLOCK_ANALOG -> "Analog Clock"
+                                WidgetType.BATTERY -> "Battery"
+                                WidgetType.CALENDAR -> "Calendar"
+                                WidgetType.WEATHER -> "Weather"
+                                WidgetType.WORLD_CLOCK -> "World Clock"
+                                WidgetType.COUNTDOWN -> "Countdown"
+                                WidgetType.NOTES -> "Notes"
+                            }
                             FilterChip(
                                 selected = config.resolvedWidgetType() == type,
                                 onClick = {
@@ -208,7 +309,7 @@ fun WidgetsScreen(
                                         clockMode = if (type == WidgetType.CLOCK_ANALOG) ClockMode.ANALOG else ClockMode.DIGITAL,
                                     )
                                 },
-                                label = { Text(type.name.replace('_', ' ')) },
+                                label = { Text(label) },
                             )
                         }
                     }
@@ -281,8 +382,161 @@ fun WidgetsScreen(
             }
         }
 
+        // Full Widget Color System (HSV + Alpha + HEX + RGB)
+        item {
+            var widgetColorTarget by remember { mutableStateOf(0) } // 0=Text, 1=Accent, 2=Background
+            val activeHex = when (widgetColorTarget) {
+                0 -> config.primaryColorHex
+                1 -> config.accentColorHex
+                else -> config.backgroundColorHex
+            }
+            val defaultHex = when (widgetColorTarget) {
+                0 -> 0xFFFFFFFFL
+                1 -> 0xFF67E8F9L
+                else -> 0xFF0A0D14L
+            }
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                look = LiquidGlassLook.FROST,
+                surfaceStyle = VyoraSurfaceStyle.NORMAL,
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
+                    Text("Widget Color Editor", style = MaterialTheme.typography.titleMedium)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf(0 to "Text", 1 to "Accent", 2 to "Surface").forEach { (idx, label) ->
+                            FilterChip(
+                                selected = widgetColorTarget == idx,
+                                onClick = { widgetColorTarget = idx },
+                                label = { Text(label) },
+                            )
+                        }
+                    }
+                    VyoraColorPicker(
+                        colorHex = activeHex,
+                        defaultColorHex = defaultHex,
+                        onColorChange = { newHex ->
+                            config = when (widgetColorTarget) {
+                                0 -> config.copy(primaryColorHex = newHex)
+                                1 -> config.copy(accentColorHex = newHex)
+                                else -> config.copy(backgroundColorHex = newHex)
+                            }
+                        },
+                    )
+                }
+            }
+        }
+
+        // Relevant Clock Design or Family-Specific Settings
+        val activeType = config.resolvedWidgetType()
+        if (activeType == WidgetType.CLOCK_DIGITAL || activeType == WidgetType.CLOCK_ANALOG) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    look = LiquidGlassLook.FROST,
+                    surfaceStyle = VyoraSurfaceStyle.NORMAL,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.xs)) {
+                        Text("Clock Face Design", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            ClockDesignCatalog.designs.filter { design ->
+                                if (activeType == WidgetType.CLOCK_ANALOG) design.id.startsWith("ANALOG") else design.id.startsWith("DIGITAL")
+                            }.forEach { design ->
+                                FilterChip(
+                                    selected = config.clockDesignId == design.id,
+                                    onClick = {
+                                        config = config.copy(
+                                            clockDesignId = design.id,
+                                            fontFamily = design.defaultFontFamily,
+                                        )
+                                    },
+                                    label = { Text(design.title) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (activeType == WidgetType.WORLD_CLOCK) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    look = LiquidGlassLook.CRYSTAL,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
+                        Text("World Timezone", style = MaterialTheme.typography.titleMedium)
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(
+                                "London" to "Europe/London",
+                                "New York" to "America/New_York",
+                                "Tokyo" to "Asia/Tokyo",
+                                "Dubai" to "Asia/Dubai",
+                                "New Delhi" to "Asia/Kolkata",
+                            ).forEach { (city, zone) ->
+                                FilterChip(
+                                    selected = config.worldZoneId == zone,
+                                    onClick = { config = config.copy(worldCityName = city, worldZoneId = zone) },
+                                    label = { Text(city) },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (activeType == WidgetType.COUNTDOWN) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    look = LiquidGlassLook.CRYSTAL,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
+                        Text("Countdown Event", style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = config.countdownTitle,
+                            onValueChange = { config = config.copy(countdownTitle = it) },
+                            label = { Text("Event Title") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            listOf(7, 14, 30, 90).forEach { days ->
+                                FilterChip(
+                                    selected = false,
+                                    onClick = {
+                                        config = config.copy(
+                                            countdownTargetEpochMs = System.currentTimeMillis() + days * 86_400_000L,
+                                        )
+                                    },
+                                    label = { Text("+$days days") },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        } else if (activeType == WidgetType.NOTES) {
+            item {
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    look = LiquidGlassLook.CRYSTAL,
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(StudioSpacing.sm)) {
+                        Text("Quick Note Content", style = MaterialTheme.typography.titleMedium)
+                        OutlinedTextField(
+                            value = config.notesText,
+                            onValueChange = { config = config.copy(notesText = it) },
+                            label = { Text("Note Text") },
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                }
+            }
+        }
+
         // Open-Meteo Weather City Configurator (when WEATHER selected)
-        if (config.resolvedWidgetType() == WidgetType.WEATHER) {
+        if (activeType == WidgetType.WEATHER) {
             item {
                 LiquidGlassCard(
                     modifier = Modifier.fillMaxWidth(),
@@ -362,20 +616,26 @@ fun WidgetsScreen(
                 if (onApplyConfiguredWidget != null) {
                     Button(
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                         onClick = { onApplyConfiguredWidget(config) },
-                    ) { Text("Apply", color = Color.Black) }
+                    ) { Text("Apply") }
                 } else {
                     Button(
                         modifier = Modifier.weight(1f),
-                        colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ),
                         onClick = {
                             scope.launch {
                                 widgetRepository?.saveConfig(config)
                             }
                             pinCurrentWidget()
                         },
-                    ) { Text("Add to Home", color = Color.Black) }
+                    ) { Text("Add to Home") }
                 }
             }
         }
@@ -408,13 +668,16 @@ fun WidgetsScreen(
                                         ) { Text("Customize") }
                                         Button(
                                             modifier = Modifier.weight(1f),
-                                            colors = ButtonDefaults.buttonColors(containerColor = StudioColors.SolarGold, contentColor = Color.Black),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = MaterialTheme.colorScheme.primary,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                                            ),
                                             onClick = {
                                                 config = draftCfg
                                                 scope.launch { widgetRepository?.saveConfig(draftCfg) }
                                                 pinCurrentWidget()
                                             },
-                                        ) { Text("Apply", color = Color.Black) }
+                                        ) { Text("Apply") }
                                         OutlinedButton(
                                             onClick = {
                                                 scope.launch { studioProjectRepository?.deleteProject(entity.id) }
@@ -430,3 +693,5 @@ fun WidgetsScreen(
         }
     }
 }
+
+

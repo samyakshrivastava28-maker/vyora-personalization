@@ -57,6 +57,7 @@ data class MotionAxisBinding(
 @Serializable
 data class GlassObjectConfig(
     val id: String,
+    val label: String = "",
     val shape: GlassShapeType = GlassShapeType.SPHERE,
     val widthScale: Float = 1.0f,
     val heightScale: Float = 1.0f,
@@ -97,16 +98,5 @@ data class LiveCompositionConfig(
         name = "Liquid Prism Studio",
         sceneType = SceneType.LIQUID_GLASS_ORBS,
     ),
-    val objects: List<GlassObjectConfig> = listOf(
-        GlassObjectConfig(id = "orb-1", shape = GlassShapeType.SPHERE, posX = 0.38f, posY = 0.44f),
-        GlassObjectConfig(
-            id = "prism-2",
-            shape = GlassShapeType.PRISM,
-            posX = 0.66f,
-            posY = 0.62f,
-            widthScale = 0.85f,
-            heightScale = 0.85f,
-            tintColorHex = 0xFFFACC15,
-        ),
-    ),
+    val objects: List<GlassObjectConfig> = emptyList(),
 )

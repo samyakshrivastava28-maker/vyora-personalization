@@ -45,6 +45,9 @@ class WidgetConfigureActivity : ComponentActivity() {
             providerInfo?.provider?.className?.contains("Battery") == true -> WidgetType.BATTERY
             providerInfo?.provider?.className?.contains("Calendar") == true -> WidgetType.CALENDAR
             providerInfo?.provider?.className?.contains("Weather") == true -> WidgetType.WEATHER
+            providerInfo?.provider?.className?.contains("WorldClock") == true -> WidgetType.WORLD_CLOCK
+            providerInfo?.provider?.className?.contains("Countdown") == true -> WidgetType.COUNTDOWN
+            providerInfo?.provider?.className?.contains("Notes") == true -> WidgetType.NOTES
             else -> WidgetType.CLOCK_DIGITAL
         }
 
