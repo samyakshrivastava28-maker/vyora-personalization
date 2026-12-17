@@ -1,0 +1,66 @@
+name: VYORA Android CI & APK Release
+
+on:
+  push:
+    branches: [ main, master, develop ]
+    tags: [ 'v*' ]
+  pull_request:
+    branches: [ main, master ]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Optional release tag (e.g. v1.0.0) to create a GitHub Release'
+        required: false
+        default: ''
+
+permissions:
+  contents: write
+
+jobs:
+  build-test-release:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Make gradlew executable
+        run: chmod +x gradlew
+
+      - name: Run unit tests
+        run: ./gradlew :core:model:test testDebugUnitTest --no-daemon --console=plain
+
+      - name: Build Debug APK
+        run: ./gradlew :app:assembleDebug --no-daemon --console=plain
+
+      - name: Rename APK for release
+        run: |
+          mkdir -p dist
+          cp app/build/outputs/apk/debug/app-debug.apk dist/vyora-android-debug.apk
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vyora-android-debug-apk
+          path: dist/vyora-android-debug.apk
+
+      - name: Create GitHub Release with APK
+        if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.release_tag != '')
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          name: VYORA Android ${{ startsWith(github.ref, 'refs/tags/v') && github.ref_name || inputs.release_tag }}
+          body: |
+            Automated VYORA Android APK build from `${{ github.sha }}`.
+            - Includes 3D Liquid Glass Live Wallpapers, Shader-Refracted Clock & Date, 3D Motion Studio, Depth Photo Studio, and Real-Data Widgets (Clock, Analog, Battery, Calendar, Open-Meteo Weather, CoinGecko Crypto, AdviceSlip Quote).
+          files: dist/vyora-android-debug.apk
+          generate_release_notes: true
