@@ -1,0 +1,15 @@
+# Netlify Functions mirror manifest (vyora-backend)
+# Set secret environment variables in Netlify UI only — never commit values.
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[[redirects]]
+  from = "/health"
+  to = "/.netlify/functions/api"
+  status = 200
+
+[[redirects]]
+  from = "/v1/*"
+  to = "/.netlify/functions/api"
+  status = 200

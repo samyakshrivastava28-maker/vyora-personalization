@@ -1,0 +1,9 @@
+# Cloudflare Workers edge gateway manifest (vyora-backend)
+# Set secrets via Cloudflare Dashboard or `wrangler secret put <NAME>` — never commit values.
+# Required secret names:
+#   ADMIN_EMAILS, FIREBASE_PROJECT_ID,
+#   CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY, CLOUDINARY_API_SECRET,
+#   IMAGEKIT_ID, IMAGEKIT_PUBLIC_KEY, IMAGEKIT_PRIVATE_KEY
+name = "vyora-backend-staging"
+main = "src/worker.ts"
+compatibility_date = "2025-01-01"
