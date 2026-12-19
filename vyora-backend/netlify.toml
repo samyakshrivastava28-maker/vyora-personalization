@@ -10,6 +10,11 @@
   status = 200
 
 [[redirects]]
+  from = "/health/*"
+  to = "/.netlify/functions/api"
+  status = 200
+
+[[redirects]]
   from = "/v1/*"
   to = "/.netlify/functions/api"
   status = 200
