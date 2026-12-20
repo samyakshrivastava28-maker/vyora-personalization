@@ -305,4 +305,21 @@ describe('vyora-backend portable API + security', () => {
     });
     expect(mismatch.status).toBe(409);
   });
+
+  it('blocks repeated unauthorized attempts with 429 lockout per IP and device', async () => {
+    const app = createVyoraApp({ envProvider: () => TEST_ENV, tokenVerifier: fakeVerifier });
+    const headers = {
+      Authorization: 'Bearer normal-user',
+      'X-Forwarded-For': '203.0.113.42',
+      'X-VYORA-Device-Id': 'dev_test_lockout_1',
+    };
+
+    for (let i = 0; i < 5; i++) {
+      const denied = await app.request('/v1/admin/overview', { headers });
+      expect(denied.status).toBe(403);
+    }
+    const locked = await app.request('/v1/admin/overview', { headers });
+    expect(locked.status).toBe(429);
+    expect(Number(locked.headers.get('retry-after'))).toBeGreaterThan(0);
+  });
 });

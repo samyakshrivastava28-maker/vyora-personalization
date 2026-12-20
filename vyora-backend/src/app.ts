@@ -74,6 +74,18 @@ function getClientIp(req: Request): string {
   );
 }
 
+function getNetworkPrefix(ip: string): string {
+  const ipv4 = ip.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.\d{1,3}$/);
+  if (ipv4) return `${ipv4[1]}.${ipv4[2]}.${ipv4[3]}.0/24`;
+  if (ip.includes(':')) return ip.split(':').slice(0, 4).join(':') + '::/64';
+  return ip;
+}
+
+function getDeviceId(req: Request): string {
+  const raw = req.headers.get('x-vyora-device-id')?.trim() ?? '';
+  return /^[a-zA-Z0-9_-]{8,64}$/.test(raw) ? raw : 'unknown-device';
+}
+
 export function createVyoraApp(
   envOrDeps: (() => VyoraEnv) | AppDependencies = () => process.env as VyoraEnv,
   legacyLeaseStore?: InMemorySessionLeaseStore,
@@ -98,29 +110,43 @@ export function createVyoraApp(
     cors({
       origin: (origin) => (ALLOWED_CORS_ORIGINS.has(origin) ? origin : ''),
       allowMethods: ['GET', 'HEAD', 'POST', 'OPTIONS'],
-      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id'],
+      allowHeaders: ['Content-Type', 'Authorization', 'Idempotency-Key', 'X-Request-Id', 'X-VYORA-Device-Id'],
       exposeHeaders: ['X-Request-Id', 'Retry-After', 'X-VYORA-Upstream', 'X-VYORA-Attempts'],
       maxAge: 86400,
       credentials: false,
     }),
   );
 
-  // Global security headers + base rate limiting
+  // Global security headers + IP, network-prefix, and device rate limiting
   app.use('*', async (c, next) => {
     if (c.req.method === 'OPTIONS') {
       return next();
     }
     const ip = getClientIp(c.req.raw);
+    const network = getNetworkPrefix(ip);
+    const deviceId = getDeviceId(c.req.raw);
     const isSensitive =
-      c.req.path.startsWith('/v1/admin/') || c.req.path === '/v1/media/sign';
-    const check = rateLimiter.check(
-      `${isSensitive ? 'sensitive' : 'public'}:${ip}`,
-      isSensitive
-        ? { windowMs: 60_000, maxRequests: 20 }
-        : { windowMs: 60_000, maxRequests: 60 },
-    );
-    if (!check.allowed) {
-      c.header('Retry-After', String(check.retryAfterSec));
+      c.req.path.startsWith('/v1/admin/') ||
+      c.req.path === '/v1/media/sign' ||
+      c.req.path === '/v1/session/heartbeat';
+    const tier = isSensitive ? 'sensitive' : 'public';
+    const checks = [
+      rateLimiter.check(`${tier}:ip:${ip}`, {
+        windowMs: 60_000,
+        maxRequests: isSensitive ? 20 : 60,
+      }),
+      rateLimiter.check(`${tier}:net:${network}`, {
+        windowMs: 60_000,
+        maxRequests: isSensitive ? 40 : 120,
+      }),
+      rateLimiter.check(`${tier}:dev:${deviceId}`, {
+        windowMs: 60_000,
+        maxRequests: isSensitive ? 20 : 60,
+      }),
+    ];
+    const blocked = checks.find((r) => !r.allowed);
+    if (blocked) {
+      c.header('Retry-After', String(blocked.retryAfterSec));
       return c.json({ error: 'Too many requests' }, 429);
     }
     await next();
@@ -129,7 +155,9 @@ export function createVyoraApp(
     c.header('Referrer-Policy', 'no-referrer');
   });
 
-  async function requireAdmin(c: { req: { header: (n: string) => string | undefined; path: string }; json: (b: unknown, s?: number) => Response; set: (k: 'adminIdentity', v: VerifiedIdentity) => void }) {
+  async function requireAdmin(c: { req: { header: (n: string) => string | undefined; path: string; raw: Request }; json: (b: unknown, s?: number) => Response; header: (k: string, v: string) => void; set: (k: 'adminIdentity', v: VerifiedIdentity) => void }) {
+    const ip = getClientIp(c.req.raw);
+    const deviceId = getDeviceId(c.req.raw);
     const authHeader = c.req.header('authorization') ?? '';
     const match = authHeader.match(/^Bearer\s+(.+)$/i);
     if (!match) {
@@ -140,9 +168,21 @@ export function createVyoraApp(
     try {
       identity = await tokenVerifier(match[1], env.FIREBASE_PROJECT_ID);
     } catch {
+      const fail = rateLimiter.check(`denied:ip:${ip}:dev:${deviceId}`, {
+        windowMs: 15 * 60_000,
+        maxRequests: 5,
+      });
+      if (!fail.allowed) {
+        c.header('Retry-After', String(fail.retryAfterSec));
+        return c.json({ error: 'Too many failed attempts. Try again later.' }, 429);
+      }
       return c.json({ error: 'Invalid or expired session.' }, 401);
     }
     if (!isAuthorizedAdmin(identity, env)) {
+      const fail = rateLimiter.check(`denied:ip:${ip}:dev:${deviceId}`, {
+        windowMs: 15 * 60_000,
+        maxRequests: 5,
+      });
       auditLog.record({
         actorUid: identity.uid,
         action: 'admin.access',
@@ -150,6 +190,10 @@ export function createVyoraApp(
         idempotencyKey: null,
         outcome: 'denied',
       });
+      if (!fail.allowed) {
+        c.header('Retry-After', String(fail.retryAfterSec));
+        return c.json({ error: 'Too many unauthorized attempts. Access temporarily blocked.' }, 429);
+      }
       // Generic denial — never reveal allowlisted email addresses
       return c.json({ error: 'Access denied.' }, 403);
     }
